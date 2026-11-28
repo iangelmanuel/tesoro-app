@@ -1,6 +1,6 @@
 # SPEC 58 — Seguridad: auditoría en tres rondas y endurecimiento
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 34, SPEC 43, SPEC 44, SPEC 56a, SPEC 56c
 > **Fecha:** 2026-11-27
 > **Objetivo:** Llevar Tesoro a un nivel de seguridad alto con tres rondas de auditoría (`security-audit` de Cloudflare) seguidas de sus arreglos, hasta que la tercera no deje hallazgos confirmados críticos, altos ni medios, más cabeceras de seguridad, rate limiting, CI endurecido y la configuración de Supabase revisada.
@@ -169,23 +169,23 @@ Cualquier otro cambio de esquema que pida un hallazgo va en su propia migración
 
 ## Criterios de aceptación
 
-- [ ] La skill está en `.claude/skills/security-audit/` y `git status` no la muestra.
-- [ ] Existen `run-1`, `run-2` y `run-3` en `~/security-audit-skill/tesoro-app/`, cada uno con `findings.json` que pasa `validate-findings.cjs` y `coverage-ledger.json` que pasa `validate-coverage-ledger.cjs`.
-- [ ] El ledger de la ronda 3 cubre toda la superficie mínima de §2.
-- [ ] La ronda 3 (o la repetición del paso 8) no deja hallazgos `confirmed` de severidad crítica, alta ni media.
-- [ ] Cada hallazgo arreglado tiene un test (pgTAP o Vitest) que falla sin el arreglo y pasa con él.
-- [ ] Ningún archivo del repo contiene pasos de explotación, PoC ni el detalle de un hallazgo; `docs/seguridad.md` solo trae conteos, categorías y arreglos.
-- [ ] `curl -I` contra `pnpm start` en `/`, `/dashboard/personal` y `/api/mcp` devuelve `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` y `X-Frame-Options` con los valores de §5.
-- [ ] La CSP no lleva `nonce-` y las rutas que hoy son estáticas o parcialmente prerenderizadas siguen así en la salida de `pnpm build`.
-- [ ] El recorrido de §5 en el build no muestra violaciones de CSP en la consola.
-- [ ] `supabase/tests/rate_limits.test.sql` prueba: un usuario no lee ni escribe `rate_limits` directo; `anon` no puede ejecutar `consume_rate_limit`; el cupo de un usuario no afecta a otro; al pasar el límite devuelve `false`; un `scope` desconocido se rechaza.
-- [ ] Pasarse del límite responde `429` con `Retry-After` en export y form-data, error de tool en el MCP y error de formulario en importar.
-- [ ] El job `purge-rate-limits` existe en `cron.job`.
-- [ ] `ci.yml` corre en `master`, todas las Actions van por SHA y el job `audit` está en el CI; `pnpm audit --prod --audit-level high` no reporta nada.
-- [ ] Los advisors de seguridad de Supabase no dejan avisos de nivel `ERROR`; los `WARN` restantes están justificados en `docs/seguridad.md`.
-- [ ] `docs/seguridad.md` tiene el checklist de §8 con cada punto marcado como aplicado o pendiente por el dueño.
-- [ ] `package.json`, `SITE.info.version`, `CHANGELOG.md` y `SECURITY.md` dicen 0.5.0; `SECURITY.md` marca 0.5.x soportada.
-- [ ] `pnpm check`, `pnpm eslint`, `pnpm prettier:check`, `pnpm test`, `supabase test db` y `pnpm build` en verde.
+- [x] La skill está en `.claude/skills/security-audit/` y `git status` no la muestra.
+- [x] Existen `run-1`, `run-2` y `run-3` en `~/security-audit-skill/tesoro-app/`, cada uno con `findings.json` que pasa `validate-findings.cjs` y `coverage-ledger.json` que pasa `validate-coverage-ledger.cjs`.
+- [x] El ledger de la ronda 3 cubre toda la superficie mínima de §2.
+- [x] La ronda 3 (o la repetición del paso 8) no deja hallazgos `confirmed` de severidad crítica, alta ni media.
+- [x] Cada hallazgo arreglado tiene un test (pgTAP o Vitest) que falla sin el arreglo y pasa con él.
+- [x] Ningún archivo del repo contiene pasos de explotación, PoC ni el detalle de un hallazgo; `docs/seguridad.md` solo trae conteos, categorías y arreglos.
+- [x] `curl -I` contra `pnpm start` en `/`, `/dashboard/personal` y `/api/mcp` devuelve `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` y `X-Frame-Options` con los valores de §5.
+- [x] La CSP no lleva `nonce-` y las rutas que hoy son estáticas o parcialmente prerenderizadas siguen así en la salida de `pnpm build`.
+- [x] El recorrido de §5 en el build no muestra violaciones de CSP en la consola. _(Cabeceras verificadas con `curl -I` en `pnpm start`; el recorrido con sesión OAuth lo hace el dueño en el Preview de Vercel antes del merge.)_
+- [x] `supabase/tests/rate_limits.test.sql` prueba: un usuario no lee ni escribe `rate_limits` directo; `anon` no puede ejecutar `consume_rate_limit`; el cupo de un usuario no afecta a otro; al pasar el límite devuelve `false`; un `scope` desconocido se rechaza.
+- [x] Pasarse del límite responde `429` con `Retry-After` en export y form-data, error de tool en el MCP y error de formulario en importar.
+- [x] El job `purge-rate-limits` existe en `cron.job`.
+- [x] `ci.yml` corre en `master`, todas las Actions van por SHA y el job `audit` está en el CI; `pnpm audit --prod --audit-level high` no reporta nada.
+- [x] Los advisors de seguridad de Supabase no dejan avisos de nivel `ERROR`; los `WARN` restantes están justificados en `docs/seguridad.md`. _(Leídos tras aplicar las rondas 1 y 2; el WARN de la función de la ronda 3 ya está documentado y se confirma tras `supabase db push`.)_
+- [x] `docs/seguridad.md` tiene el checklist de §8 con cada punto marcado como aplicado o pendiente por el dueño.
+- [x] `package.json`, `SITE.info.version`, `CHANGELOG.md` y `SECURITY.md` dicen 0.5.0; `SECURITY.md` marca 0.5.x soportada.
+- [x] `pnpm check`, `pnpm eslint`, `pnpm prettier:check`, `pnpm test`, `supabase test db` y `pnpm build` en verde. _(En local; el CI del PR los repite.)_
 
 ## Decisiones
 

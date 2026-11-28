@@ -1,4 +1,5 @@
 import type { NextConfig } from "next"
+import { buildSecurityHeaders } from "./src/libs/security-headers"
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -27,6 +28,14 @@ const nextConfig: NextConfig = {
   // mantiene el nombre
   async headers() {
     return [
+      // Cabeceras de seguridad (SPEC 58): CSP estática, HSTS y demás
+      {
+        source: "/:path*",
+        headers: buildSecurityHeaders({
+          supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          isDev: process.env.NODE_ENV === "development"
+        })
+      },
       {
         source: "/videos/:path*",
         headers: [

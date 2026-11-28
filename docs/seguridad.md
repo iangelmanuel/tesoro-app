@@ -14,9 +14,10 @@ está en [`arquitectura.md`](arquitectura.md); el rendimiento, en
 ### Advisors de seguridad
 
 Leídos con el MCP de Supabase (`get_advisors`, solo lectura) el 2026-11-28,
-antes de aplicar las migraciones de SPEC 58. Sin avisos de nivel `ERROR`.
+antes de aplicar las migraciones de SPEC 58, y otra vez el 2026-11-28 después
+de aplicarlas (`supabase db push`). Sin avisos de nivel `ERROR`.
 
-**`authenticated_security_definer_function_executable` (WARN, 11).** Son
+**`authenticated_security_definer_function_executable` (WARN, 12).** Son
 RPC del producto que `authenticated` debe poder llamar. Cada una amarra su
 objetivo al usuario dentro de la función, así que se quedan como
 `SECURITY DEFINER`:
@@ -29,6 +30,7 @@ objetivo al usuario dentro de la función, así que se quedan como
 | `request_workspace_deletion`, `cancel_workspace_deletion`                                              | Escribe la marca, que no es columna editable        | Dueño y tipo `business`; nunca con token de agente                                                                            |
 | `has_password`                                                                                         | Lee `auth.users.encrypted_password`                 | Solo `auth.uid()`, solo devuelve un booleano                                                                                  |
 | `consume_rate_limit` (reemplaza a `mcp_hit_rate_limit`)                                                | Escribe `rate_limits`, que no tiene permisos        | Clave `auth.uid()`; ámbitos de una lista fija                                                                                 |
+| `mcp_agent_allowed`                                                                                    | Lee `auth.sessions` y `mcp_connections`             | Solo el token actual; devuelve un booleano                                                                                    |
 
 **`auth_leaked_password_protection` (WARN, 1).** Configuración del panel:
 ver el checklist.
@@ -58,7 +60,7 @@ en el panel del proyecto. Estado: **pendiente** hasta que el dueño lo marque.
 | OAuth Server: vida del access token de los agentes                       | Authentication → OAuth Server                | La más corta que acepten los clientes; la revocación corta en la base de datos al borrar la sesión | Pendiente               |
 | OAuth Server: forma del token                                            | Decodificar un token de una cuenta de prueba | `role: authenticated`, `client_id` y `session_id` (lo que asume `mcp_agent_allowed`)               | Confirmado (2026-11-28) |
 | Bucket `avatars`                                                         | Storage → Buckets                            | Público, 1 MB, solo `image/webp`                                                                   | Pendiente               |
-| `statement_timeout` de `authenticated` y `authenticator`                 | SQL de solo lectura sobre `pg_roles`         | 8 s o menos (acota cada RPC de reportes)                                                           | Pendiente               |
+| `statement_timeout` de `authenticated` y `authenticator`                 | SQL de solo lectura sobre `pg_roles`         | 8 s o menos (acota cada RPC de reportes)                                                           | Confirmado (2026-11-28) |
 | Tamaño máximo del cuerpo en la API y tope de gasto                       | Settings → API / Billing                     | Los valores por defecto, con el tope de gasto activo                                               | Pendiente               |
 
 ### Riesgos conocidos
@@ -69,9 +71,17 @@ en el panel del proyecto. Estado: **pendiente** hasta que el dueño lo marque.
   conservaría su contraseña. El dueño lo valida con cuentas de prueba
   propias; se cierra al volver a confirmar el email, cuando Tesoro tenga un
   servicio de correo (fuera de SPEC 58).
-- **Cambio de contraseña en las primeras 24 h de una sesión.** Secure
-  password change pide reautenticar solo con sesiones de más de 24 h. Si el
-  proyecto ofrece "Require current password", queda cerrado del todo.
+- **Cambio de contraseña o de email con un token suelto.** La app protege
+  sus propias actions, pero cualquier token del usuario (también el de un
+  agente MCP) puede llamar directo a Supabase Auth. Secure password change
+  pide reautenticar solo con sesiones de más de 24 h, y con "Confirm email"
+  apagado un cambio de email puede aplicarse sin confirmación. Se cierra con
+  "Require current password" y "Secure email change" en el panel (ver el
+  checklist); el dueño lo valida con cuentas de prueba.
+- **Registro dinámico de clientes OAuth.** Cualquiera puede registrar un
+  agente con el nombre que quiera. La pantalla de consentimiento muestra a
+  qué destino va el permiso y propone solo lectura; el riesgo que queda es
+  que el usuario apruebe un destino que no reconoce.
 - **RPC de reportes con periodos largos.** `monthly_totals`,
   `score_monthly_inputs`, `recurring_occurrences` y
   `account_balances_by_month` aceptan cualquier rango de fechas, porque las
@@ -117,3 +127,32 @@ resolvieron con un test (pgTAP o Vitest) que falla sin el arreglo.
 - Quedan como notas, sin cambio: `'unsafe-inline'` en `script-src` (la CSP
   no lleva nonce a propósito), el limitador deja pasar si la RPC falla y las
   ventanas fijas permiten hasta el doble en el borde.
+
+### Ronda 3
+
+- 13 registros: 2 de la ronda 2 rechazados (arreglados), 11
+  `needs_validation`; ningún `confirmed` en la auditoría.
+- Resueltos con test y arreglados: 7.
+  - Cuotas de manejo: el job diario ya no cobra desde una fecha que el
+    usuario puso hacia atrás.
+  - Purga de empresas: una referencia de otro espacio ya no la frena para
+    todos, y una categoría ya no cambia de espacio.
+  - Log de deshacer del MCP: un agente ya no puede reescribirlo.
+  - Cupo del MCP: cada agente tiene el suyo.
+  - Rate limit: un rechazo de permiso ya no abre el cupo, y las rutas con
+    cookie rechazan el token de un agente.
+  - Consentimiento OAuth: con un token de agente en la cookie ya no se
+    aprueban ni revocan permisos.
+- Mitigado en la app, con validación pendiente del dueño: 1 (la pantalla de
+  consentimiento muestra el destino del permiso y propone solo lectura).
+- Siguen pendientes del dueño: 4.
+  - Cambio de contraseña o de email directo en Supabase Auth.
+  - Vinculación de identidades sin confirmar el email.
+  - Periodos de las RPC de reportes.
+  - Volumen de escrituras directas.
+- Quedan como notas, sin cambio:
+  - el cuerpo del MCP sin `Content-Length` se lee completo antes del tope;
+  - `profiles` no tiene permisos por columna (solo afecta la fila propia);
+  - las purgas de cuentas y del MCP no aíslan fila por fila (no se encontró
+    una fila que un usuario pueda envenenar);
+  - `has_password` no pasa por `mcp_agent_allowed`.

@@ -74,6 +74,15 @@ describe("consumeRateLimit", () => {
     const { supabase } = client({ data: null, error: { message: "x" } })
     expect(await consumeRateLimit(supabase, "import")).toEqual({ ok: true })
   })
+
+  it("un rechazo de permiso (42501) no abre el cupo", async () => {
+    const { supabase } = client({
+      data: null,
+      error: { code: "42501", message: "Un agente no usa este ámbito" }
+    })
+    const result = await consumeRateLimit(supabase, "export", 0)
+    expect(result.ok).toBe(false)
+  })
 })
 
 describe("tooManyRequests", () => {

@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { SITE } from "@/config/site"
 import { deletionRequestedAt } from "@/features/account/deletion"
 import { ConsentForm } from "@/features/mcp/components/consent-form"
+import { redirectTarget } from "@/features/mcp/redirect-target"
 import { buildMetadata } from "@/libs/seo"
 import { createClient } from "@/libs/supabase/server"
 
@@ -91,6 +92,8 @@ async function ConsentContent({
   }
 
   const clientName = details.client.name.trim() || "Un agente de IA"
+  // El nombre lo elige quien registra el cliente; el destino no se falsea
+  const target = redirectTarget(details.redirect_uri)
 
   return (
     <section className={CARD}>
@@ -104,6 +107,13 @@ async function ConsentContent({
           <span className="font-medium text-foreground">
             {details.user.email || user.email}
           </span>
+        </p>
+        <p className="text-sm text-muted-foreground">
+          El permiso se entrega a{" "}
+          <span className="font-medium break-all text-foreground">
+            {target ?? "un destino desconocido"}
+          </span>
+          . Autoriza solo si reconoces ese destino.
         </p>
       </header>
       <div className="flex flex-col gap-6">

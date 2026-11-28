@@ -110,7 +110,7 @@ reset role;
 
 select is(
   (select sum(hits)::int from public.rate_limits
-   where user_id = 'a4000000-0000-4000-8000-000000000001' and scope = 'mcp'),
+   where user_id = 'a4000000-0000-4000-8000-000000000001' and scope = 'mcp:agent-r2'),
   1,
   'la llamada del agente revocado no suma al cupo'
 );

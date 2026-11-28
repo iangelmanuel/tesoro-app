@@ -1,6 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { SITE } from "@/config/site"
 import { deletionRequestedAt } from "@/features/account/deletion"
+import {
+  agentSessionRejected,
+  isAgentSession
+} from "@/libs/supabase/agent-session"
 import { updateSession } from "@/libs/supabase/proxy"
 
 const AUTH_ROUTES: string[] = [SITE.routes.signIn, SITE.routes.signUp]
@@ -28,6 +32,11 @@ function redirectTo(url: URL, response: NextResponse) {
 export async function proxy(request: NextRequest) {
   const { response, claims } = await updateSession(request)
   const { pathname, search } = request.nextUrl
+
+  // Un token de agente MCP solo vale en /api/mcp (fuera de este matcher)
+  if (isAgentSession(claims)) {
+    return agentSessionRejected()
+  }
 
   if (!claims && isProtectedRoute(pathname)) {
     const url = new URL(SITE.routes.signIn, request.url)

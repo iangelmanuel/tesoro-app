@@ -3,14 +3,18 @@ import { RATE_LIMITS, type RateLimitScope } from "@/config/rate-limits"
 import type { AppSupabase } from "@/libs/supabase/types"
 import { rateLimitMessage, retryAfterSeconds } from "./rate-limit"
 
+const INSUFFICIENT_PRIVILEGE = "42501"
+
 export type RateLimitResult =
   { ok: true } | { ok: false; retryAfter: number; message: string }
 
 /**
  * Cuenta una petición del usuario de `supabase` en el ámbito y dice si entra
  * en su cupo (RATE_LIMITS). La clave es auth.uid() dentro de la función, no
- * un parámetro. Si la RPC falla se deja pasar: el rate limit protege, no
- * autoriza, y RLS sigue aplicando.
+ * un parámetro. Si la RPC falla por algo pasajero se deja pasar: el rate
+ * limit protege, no autoriza, y RLS sigue aplicando. Un rechazo de permiso
+ * (42501, un token de agente fuera del ámbito 'mcp') no es pasajero: ese
+ * error lo provoca quien llama, así que no abre el cupo.
  */
 export async function consumeRateLimit(
   supabase: AppSupabase,
@@ -24,7 +28,7 @@ export async function consumeRateLimit(
     p_window_seconds: windowSeconds
   })
 
-  if (error || data !== false) {
+  if (error?.code !== INSUFFICIENT_PRIVILEGE && (error || data !== false)) {
     return { ok: true }
   }
 

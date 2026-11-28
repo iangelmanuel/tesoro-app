@@ -1600,6 +1600,10 @@ export type Database = {
       mcp_agent_allowed: { Args: { p_write: boolean }; Returns: boolean }
       mcp_agent_client_id: { Args: never; Returns: string }
       mcp_entity_label: { Args: { p_table: string }; Returns: string }
+      mcp_operation_open_for_agent: {
+        Args: { p_operation_id: string }
+        Returns: boolean
+      }
       mcp_row_references: {
         Args: { p_exclude?: string[]; p_id: string; p_table: string }
         Returns: {

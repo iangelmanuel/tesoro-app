@@ -182,7 +182,7 @@ Cualquier otro cambio de esquema que pida un hallazgo va en su propia migración
 - [x] Pasarse del límite responde `429` con `Retry-After` en export y form-data, error de tool en el MCP y error de formulario en importar.
 - [x] El job `purge-rate-limits` existe en `cron.job`.
 - [x] `ci.yml` corre en `master`, todas las Actions van por SHA y el job `audit` está en el CI; `pnpm audit --prod --audit-level high` no reporta nada.
-- [x] Los advisors de seguridad de Supabase no dejan avisos de nivel `ERROR`; los `WARN` restantes están justificados en `docs/seguridad.md`. _(Leídos tras aplicar las rondas 1 y 2; el WARN de la función de la ronda 3 ya está documentado y se confirma tras `supabase db push`.)_
+- [x] Los advisors de seguridad de Supabase no dejan avisos de nivel `ERROR`; los `WARN` restantes están justificados en `docs/seguridad.md`. _(Leídos tras aplicar las tres rondas: 13 WARN de funciones `security definer` justificadas y el de contraseñas filtradas, que es del panel.)_
 - [x] `docs/seguridad.md` tiene el checklist de §8 con cada punto marcado como aplicado o pendiente por el dueño.
 - [x] `package.json`, `SITE.info.version`, `CHANGELOG.md` y `SECURITY.md` dicen 0.5.0; `SECURITY.md` marca 0.5.x soportada.
 - [x] `pnpm check`, `pnpm eslint`, `pnpm prettier:check`, `pnpm test`, `supabase test db` y `pnpm build` en verde. _(En local; el CI del PR los repite.)_

@@ -103,10 +103,13 @@ definer`). La clave es `auth.uid()` dentro de la función, nunca un
 ### Advisors de seguridad
 
 Leídos con el MCP de Supabase (`get_advisors`, solo lectura) el 2026-11-28,
-antes de aplicar las migraciones de SPEC 58, y otra vez el 2026-11-28 después
-de aplicarlas (`supabase db push`). Sin avisos de nivel `ERROR`.
+antes de aplicar las migraciones de SPEC 58 y otra vez después de aplicar
+las tres rondas (`supabase db push`, hasta
+`20261128030000_round_3_hardening`). Sin avisos de nivel `ERROR`. Ese día,
+consultas de solo lectura no encontraron filas con categorías de otro
+espacio, cursores de cuotas hacia atrás ni corridas fallidas de los jobs.
 
-**`authenticated_security_definer_function_executable` (WARN, 12; 13 al aplicar `20261128030000_round_3_hardening.sql`).** Son
+**`authenticated_security_definer_function_executable` (WARN, 13).** Son
 RPC del producto que `authenticated` debe poder llamar. Cada una amarra su
 objetivo al usuario dentro de la función, así que se quedan como
 `SECURITY DEFINER`:
@@ -120,7 +123,7 @@ objetivo al usuario dentro de la función, así que se quedan como
 | `has_password`                                                                                         | Lee `auth.users.encrypted_password`                 | Solo `auth.uid()`, solo devuelve un booleano                                                                                  |
 | `consume_rate_limit` (reemplaza a `mcp_hit_rate_limit`)                                                | Escribe `rate_limits`, que no tiene permisos        | Clave `auth.uid()`; ámbitos de una lista fija                                                                                 |
 | `mcp_agent_allowed`                                                                                    | Lee `auth.sessions` y `mcp_connections`             | Solo el token actual; devuelve un booleano                                                                                    |
-| `mcp_operation_open_for_agent` (ronda 3)                                                               | Lee el log del MCP sin la RLS de sus filas          | Solo el token actual y sus operaciones; devuelve un booleano                                                                  |
+| `mcp_operation_open_for_agent`                                                                         | Lee el log del MCP sin la RLS de sus filas          | Solo el token actual y sus operaciones; devuelve un booleano                                                                  |
 
 **`auth_leaked_password_protection` (WARN, 1).** Configuración del panel:
 ver el checklist.

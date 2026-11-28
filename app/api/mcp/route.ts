@@ -2,6 +2,10 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { authenticateMcpRequest, jsonError } from "@/features/mcp/auth"
 import { loadMcpContext } from "@/features/mcp/context"
 import { hitRateLimit } from "@/features/mcp/rate-limit"
+import {
+  BATCH_NOT_SUPPORTED,
+  isJsonRpcBatch
+} from "@/features/mcp/request-body"
 import { createMcpServer, readOnlyCallResponse } from "@/features/mcp/server"
 import { runWithSupabaseClient } from "@/libs/supabase/server"
 
@@ -40,6 +44,15 @@ export async function POST(request: Request) {
     .clone()
     .json()
     .catch(() => undefined)
+
+  // Un lote correría varias tools con un solo cupo del rate limit
+  if (isJsonRpcBatch(body)) {
+    return Response.json(BATCH_NOT_SUPPORTED, {
+      status: 400,
+      headers: { "Cache-Control": "no-store" }
+    })
+  }
+
   const readOnly = readOnlyCallResponse(ctx, body)
   if (readOnly) {
     return readOnly

@@ -24,4 +24,30 @@ describe("safeRedirectPath", () => {
       expect(safeRedirectPath(next)).toBe(SITE.routes.dashboard)
     }
   })
+
+  it("bloquea caracteres de control que el parser de URL descarta", () => {
+    for (const next of [
+      "/\t/evil.com",
+      "/\n/evil.com",
+      "/\r/evil.com",
+      "/\t\\evil.com",
+      "/dash\u0000board"
+    ]) {
+      expect(safeRedirectPath(next)).toBe(SITE.routes.dashboard)
+    }
+  })
+
+  it("lo que devuelve resuelve siempre al mismo origen", () => {
+    const base = "https://tesoro.example/auth/callback"
+    for (const next of [
+      "/\t/evil.com",
+      "/\n\n/evil.com",
+      "/dashboard/personal?next=//evil.com",
+      "/%2F%2Fevil.com"
+    ]) {
+      expect(new URL(safeRedirectPath(next), base).origin).toBe(
+        "https://tesoro.example"
+      )
+    }
+  })
 })

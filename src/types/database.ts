@@ -1590,6 +1590,8 @@ export type Database = {
         Args: { p_workspace_id: string }
         Returns: boolean
       }
+      mcp_agent_allowed: { Args: { p_write: boolean }; Returns: boolean }
+      mcp_agent_client_id: { Args: never; Returns: string }
       mcp_entity_label: { Args: { p_table: string }; Returns: string }
       mcp_hit_rate_limit: {
         Args: never

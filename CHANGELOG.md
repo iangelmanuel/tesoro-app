@@ -7,8 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-11-28
+
+Security audit in three rounds with Cloudflare's `security-audit` skill, plus hardening (SPEC 58). Each fix ships with a Vitest or pgTAP regression test. Audit details stay outside the repository; this entry describes the corrections only.
+
+### Added
+
+- **Security headers** on every route (`src/libs/security-headers.ts`, applied in `next.config.ts`): a static Content-Security-Policy without nonce (so prerendered and partially prerendered routes stay static), HSTS with preload, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and `X-Frame-Options`. Supabase origins are derived from `NEXT_PUBLIC_SUPABASE_URL`.
+- **Per-user rate limiting in Postgres**: `public.rate_limits` and `public.consume_rate_limit` (keyed on `auth.uid()`, fixed scopes), limits in `src/config/rate-limits.ts`, and `consumeRateLimit` on `/api/mcp`, `/api/export`, `/api/quick-actions/form-data` and the import actions. Over the limit, route handlers answer `429` with `Retry-After`, MCP tools return a tool error and import forms show the error. A daily `purge-rate-limits` job removes old windows. It replaces the MCP-only limiter.
+- **`docs/seguridad.md`**: threat model, headers, rate limiting, Supabase dashboard checklist, how to run an audit round and a per-round summary.
+- pgTAP suites for agent authority, import RPCs, rate limits and the round 2 and 3 hardening (`supabase/tests/`).
+- CI `audit` job (`pnpm audit --prod --audit-level high`) and Dependabot for GitHub Actions.
+
+### Changed
+
+- CI runs on `master`, on `ubuntu-24.04`, with every action pinned by commit SHA; Dependabot waits 7 days before proposing a new npm version.
+- The OAuth consent screen shows where the grant is delivered and preselects read-only access.
+- Password changes send the current password, and local Supabase requires reauthentication for old sessions (`secure_password_change`).
+
 ### Security
 
+- **Round 1 audit fixes.** The sign-in redirect target is canonicalized. Import RPCs require a writable workspace. MCP agent read-only access and revocation are enforced in the database, not only in `/api/mcp`. JSON-RPC batches are rejected on `/api/mcp`.
 - **Round 2 audit fixes (SPEC 58).** The sign-in redirect target is checked again after URL normalization. MCP agent tokens only count against the MCP rate limit, and only while the agent is still authorized; an agent token without a session is rejected in the database. `undo_import` only touches rows of the import's workspace. Budgets, debts, debt entries, goals, goal contributions and recurring expenses no longer accept writes in a business workspace marked for deletion. `import_recurring_expenses` caps new categories at 2,000 and `/api/mcp` rejects bodies over 1 MB (413). A pgTAP catalog test requires the agent policies on every RLS table. CI runs on `ubuntu-24.04` and Dependabot waits 7 days before proposing a new npm version.
 - **Round 3 audit fixes (SPEC 58).** The card-fee cursor can no longer be moved back by a direct write, and the daily fee job never charges months before the card was created. A category can no longer change workspace, and the business-workspace purge now deletes each workspace on its own, so one that fails no longer stops the rest. MCP agents can no longer rewrite the undo log, add rows to an operation already recorded, or log operations under another agent's id. Each agent has its own MCP rate-limit bucket. A permission error from the rate limiter no longer opens the quota, and every cookie-session route rejects an MCP agent token (401). The OAuth consent screen shows where the grant is delivered and preselects read-only access.
 
@@ -723,8 +742,8 @@ Actualización a Node.js 26 (LTS), dependencias exactas y ajustes de tooling.
 
 ## Version Support
 
-- **Current version**: 0.4.0
-- **Node.js**: >= 24.19.0
-- **pnpm**: >= 12.16.1
-- **Next.js**: 16.4.3
+- **Current version**: 0.5.0
+- **Node.js**: >= 26.13.0
+- **pnpm**: 12.18.0
+- **Next.js**: 16.4.5
 - **Tailwind CSS**: v4

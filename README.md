@@ -18,7 +18,7 @@
 ---
 
 > [!NOTE]
-> Versión `0.4.0`. La app ya cubre los espacios _Personal_ y _Empresa_ de
+> Versión `0.5.0`. La app ya cubre los espacios _Personal_ y _Empresa_ de
 > punta a punta; lo que sigue está en la [Hoja de ruta](#hoja-de-ruta).
 
 ## Qué es
@@ -210,6 +210,7 @@ Sin ellos, el registro con email y contraseña funciona igual.
 - [x] Motor de recomendaciones
 - [x] Importar desde Excel o CSV y exportar a Excel, CSV y PDF
 - [x] Servidor MCP para agentes de IA
+- [x] Auditoría de seguridad y endurecimiento (cabeceras, rate limiting)
 - [ ] Correos: recuperar contraseña, confirmar y cambiar email
 - [ ] Filtros unificados y revisión visual en móvil
 

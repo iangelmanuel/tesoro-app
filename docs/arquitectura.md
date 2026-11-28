@@ -370,7 +370,15 @@ de cliente.
 9. Rutas y textos de marca en `SITE`; ayudas en `src/config/help.ts`.
 10. Si el agente debe poder usarla, la tool del MCP reusa las queries y el
     servicio (ver [`mcp.md`](mcp.md)).
-11. Actualiza `docs/producto.md`, `docs/ui.md` si aplica y el `CHANGELOG.md`.
+11. Si es costosa o se puede repetir en masa (un Route Handler que genera
+    archivos, una action que importa), lleva rate limit: un ámbito nuevo en
+    `src/config/rate-limits.ts` y en la lista de `consume_rate_limit`
+    (migración), y `consumeRateLimit(supabase, "<ámbito>")` antes del
+    trabajo. El Route Handler responde `tooManyRequests`, la action devuelve
+    el mensaje por `error` (ver [`seguridad.md`](seguridad.md#rate-limiting)).
+12. Si carga algo de un origen externo (script, imagen, fuente, API), agrega
+    el origen a la CSP en `src/libs/security-headers.ts` y a su test.
+13. Actualiza `docs/producto.md`, `docs/ui.md` si aplica y el `CHANGELOG.md`.
 
 ## Lista de chequeo de PR
 
@@ -383,4 +391,7 @@ de cliente.
 - [ ] Sin imports que crucen capas al revés ni barrels nuevos
 - [ ] Nada pesado que no se use al entrar en el JS inicial (`pnpm next analyze`)
 - [ ] Cada `"use no memo"` lleva un comentario con el motivo
+- [ ] Un origen externo nuevo está en la CSP (`security-headers.ts`)
+- [ ] Una ruta o action costosa nueva lleva su rate limit
+- [ ] `supabase test db` pasa si cambió el esquema
 - [ ] `docs/` y `CHANGELOG.md` actualizados si aplica

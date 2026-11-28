@@ -9,6 +9,95 @@ está en [`arquitectura.md`](arquitectura.md); el rendimiento, en
 > hallazgo y sus pasos de reproducción viven fuera del repo
 > (`~/security-audit-skill/tesoro-app/run-N/`), porque el repo es público.
 
+## Modelo de amenazas
+
+Qué se protege: las finanzas de cada usuario (sus espacios Personal y
+Empresa y todo lo que cuelga de ellos), su cuenta (credenciales y marca de
+borrado), sus avatares y los permisos de sus agentes de IA.
+
+| Quién                                 | Qué puede por diseño                                                  | Qué lo frena                                                                                               |
+| ------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Visitante sin sesión                  | Páginas públicas, registro, login, descubrimiento OAuth               | Las RPC no se dan a `anon`; Supabase Auth limita el login y el registro                                    |
+| Otro usuario                          | Sus propios datos                                                     | RLS con funciones de conjunto, llaves foráneas compuestas y triggers de mismo espacio                      |
+| El propio usuario por PostgREST       | Lo mismo que la app, sin pasar por Zod ni por el rate limit de la app | RLS, `check` y triggers en la base; los jobs compartidos aíslan cada fila                                  |
+| Agente MCP de solo lectura            | Leer los datos del usuario                                            | Políticas `RESTRICTIVE` `_agent_*`, `is_workspace_writable`, respuesta de solo lectura de `/api/mcp`       |
+| Agente MCP con escritura              | Escribir datos del usuario y deshacer sus operaciones                 | No borra la cuenta ni la empresa, no sube avatares, no se sube el permiso, no reescribe el log de deshacer |
+| Agente revocado o token sin sesión    | Nada                                                                  | `mcp_agent_allowed` exige la sesión viva; `/api/mcp` responde 401                                          |
+| Token de agente puesto en una cookie  | Nada en las rutas de la app                                           | `proxy.ts` responde 401 a toda cookie cuyo JWT trae `client_id`                                            |
+| Dueño de una empresa marcada a borrar | Leer y exportar; cancelar el borrado                                  | `writable_workspace_ids` en todas las políticas de escritura y en las RPC                                  |
+
+Fuera de alcance por ahora: MFA, flujos de correo, pentest del despliegue,
+cifrado por columna, CSP con nonce y WAF (ver SPEC 58).
+
+## Cabeceras
+
+`src/libs/security-headers.ts` las arma y `next.config.ts` las aplica a
+todas las rutas (`headers()`); `security-headers.test.ts` fija sus valores.
+
+- **Content-Security-Policy** estática: `default-src 'self'`, `script-src
+'self' 'unsafe-inline'`, `style-src 'self' 'unsafe-inline'`, `img-src`
+  con `data:`, `blob:`, Supabase y los avatares de Google y GitHub,
+  `connect-src` con Supabase (HTTPS y WSS), `frame-ancestors 'none'`,
+  `object-src 'none'`, `base-uri 'self'` y `form-action` con Supabase y los
+  logins de Google y GitHub. Los orígenes de Supabase salen de
+  `NEXT_PUBLIC_SUPABASE_URL`.
+- **Sin nonce, a propósito.** Un nonce por petición vuelve dinámicas todas
+  las páginas y rompe `cacheComponents` y `partialPrefetching` (SPEC 56c y
+  57). Sin nonce, Next necesita sus scripts en línea (el payload RSC) y
+  `next-themes` el suyo, por eso `script-src` lleva `'unsafe-inline'`. Las
+  demás directivas van estrictas.
+- `Strict-Transport-Security: max-age=63072000; includeSubDomains;
+preload`, `X-Content-Type-Options: nosniff`, `Referrer-Policy:
+strict-origin-when-cross-origin`, `Permissions-Policy` sin cámara,
+  micrófono, geolocalización ni pagos, y `X-Frame-Options: DENY` como
+  respaldo de `frame-ancestors`.
+- Al agregar un origen externo (script, imagen, API), se agrega en
+  `security-headers.ts` y en su test.
+
+## Rate limiting
+
+Por usuario, en Postgres, sin servicio externo.
+
+- Tabla `public.rate_limits` (ventanas fijas, sin políticas ni permisos) y
+  función `public.consume_rate_limit(scope, limit, window)` (`security
+definer`). La clave es `auth.uid()` dentro de la función, nunca un
+  parámetro. Un token de agente solo usa el ámbito `mcp`, cuenta en su
+  propio cupo (`mcp:<client_id>`) y solo mientras siga autorizado.
+- Los límites viven en `src/config/rate-limits.ts`; el helper de servidor es
+  `consumeRateLimit` (`src/features/rate-limits/service.ts`).
+
+| Ámbito               | Dónde                                      | Límite       |
+| -------------------- | ------------------------------------------ | ------------ |
+| `mcp`                | `app/api/mcp/route.ts`, por petición       | 120 / minuto |
+| `export`             | `app/api/export/[workspaceId]/route.ts`    | 20 / 10 min  |
+| `import`             | Las cuatro actions de importar             | 10 / 10 min  |
+| `quick-actions-data` | `app/api/quick-actions/form-data/route.ts` | 60 / minuto  |
+
+- Al pasarse: los Route Handlers responden `429` con `Retry-After`, el MCP
+  responde el error de la tool y las actions el error del formulario.
+- Si la RPC falla por algo pasajero, se deja pasar (el rate limit protege,
+  no autoriza). Un rechazo de permiso (`42501`) no abre el cupo.
+- `pg_cron` corre `purge-rate-limits` a diario y borra las ventanas de más
+  de un día.
+- Lo previo a la sesión (sign-in, sign-up) usa los límites de Supabase Auth
+  (ver el checklist): una función para `anon` con la IP como parámetro
+  dejaría a cualquiera gastar el cupo de otra IP.
+
+## Cómo correr una ronda de auditoría
+
+1. Instalar la skill en el proyecto (queda git-ignorada en
+   `.claude/skills/security-audit/`):
+   `npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit`.
+2. Pedir la auditoría completa con la salida en
+   `~/security-audit-skill/tesoro-app/run-N/`, fuera del repo, y las rondas
+   anteriores como contexto (la skill es aditiva).
+3. En esta máquina no hay sandbox de SO: la auditoría es solo de fuente y lo
+   que necesite ejecución queda en `needs_validation`.
+4. Cada `needs_validation` que se pueda probar se resuelve con un test
+   (pgTAP en `supabase/tests/` o Vitest junto al módulo) que falla sin el
+   arreglo. Si falla, el hallazgo pasa a confirmado y se arregla.
+5. El repo, el PR y el CHANGELOG describen la corrección, nunca el ataque.
+
 ## Supabase remoto
 
 ### Advisors de seguridad

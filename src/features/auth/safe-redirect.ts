@@ -27,5 +27,13 @@ export function safeRedirectPath(next: unknown): string {
   const url = new URL(next, INTERNAL_ORIGIN)
   if (url.origin !== INTERNAL_ORIGIN) return SITE.routes.dashboard
 
-  return `${url.pathname}${url.search}${url.hash}`
+  // Los segmentos `.` y `..` (también `%2e`) se resuelven al normalizar:
+  // `/.//evil.com` queda en `//evil.com`, que el navegador lee como otro
+  // host. Lo que se devuelve se vuelve a mirar ya normalizado.
+  const path = `${url.pathname}${url.search}${url.hash}`
+  if (path.startsWith("//") || UNSAFE_CHARACTERS.test(path)) {
+    return SITE.routes.dashboard
+  }
+
+  return path
 }

@@ -99,7 +99,7 @@ tests) está en [docs/arquitectura.md](docs/arquitectura.md).
 
 Requisitos:
 
-- **Node.js** ≥ 24.19.0
+- **Node.js** ≥ 26.13.0
 - **pnpm** ≥ 12.18.0 (el repo fija `pnpm@12.18.0` vía `packageManager`)
 - Un proyecto de [Supabase](https://supabase.com/dashboard) (gratis)
 

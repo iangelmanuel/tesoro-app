@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
 import {
   BATCH_NOT_SUPPORTED,
+  MAX_MCP_BODY_BYTES,
   isJsonRpcBatch,
-  rateLimitedResponse
+  rateLimitedResponse,
+  readMcpBody
 } from "./request-body"
 
 const LIMIT = {
@@ -39,6 +41,52 @@ describe("rateLimitedResponse", () => {
       expect(response.headers.get("Retry-After")).toBe("30")
       expect(await response.json()).toEqual({ error: LIMIT.message })
     }
+  })
+})
+
+describe("readMcpBody", () => {
+  const post = (body: string, headers: Record<string, string> = {}) =>
+    new Request("https://tesoro.example/api/mcp", {
+      method: "POST",
+      body,
+      headers
+    })
+
+  it("lee el JSON sin consumir la petición original", async () => {
+    const request = post('{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+    expect(await readMcpBody(request)).toEqual({
+      ok: true,
+      body: { jsonrpc: "2.0", id: 1, method: "tools/list" }
+    })
+    expect(request.bodyUsed).toBe(false)
+  })
+
+  it("un cuerpo que no es JSON queda en undefined", async () => {
+    expect(await readMcpBody(post("no es json"))).toEqual({
+      ok: true,
+      body: undefined
+    })
+  })
+
+  it("rechaza un cuerpo más grande que el tope", async () => {
+    expect(await readMcpBody(post(`"${"x".repeat(20)}"`), 10)).toEqual({
+      ok: false
+    })
+  })
+
+  it("rechaza por Content-Length antes de leer", async () => {
+    const request = post("{}", {
+      "content-length": String(MAX_MCP_BODY_BYTES + 1)
+    })
+    expect(await readMcpBody(request)).toEqual({ ok: false })
+  })
+
+  it("mide bytes, no caracteres", async () => {
+    expect(await readMcpBody(post('"ññññ"'), 8)).toEqual({ ok: false })
+    expect(await readMcpBody(post('"ññ"'), 8)).toEqual({
+      ok: true,
+      body: "ññ"
+    })
   })
 })
 

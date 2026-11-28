@@ -19,7 +19,7 @@ on:
 
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     strategy:
       fail-fast: false
@@ -41,7 +41,7 @@ jobs:
       - run: pnpm ${{ matrix.task }}
 
   audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -57,7 +57,7 @@ jobs:
 
   build:
     needs: [quality, audit]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     env:
       NEXT_PUBLIC_SITE_URL: https://example.com

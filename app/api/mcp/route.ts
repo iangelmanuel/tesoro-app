@@ -3,8 +3,10 @@ import { authenticateMcpRequest, jsonError } from "@/features/mcp/auth"
 import { loadMcpContext } from "@/features/mcp/context"
 import {
   BATCH_NOT_SUPPORTED,
+  BODY_TOO_LARGE,
   isJsonRpcBatch,
-  rateLimitedResponse
+  rateLimitedResponse,
+  readMcpBody
 } from "@/features/mcp/request-body"
 import { createMcpServer, readOnlyCallResponse } from "@/features/mcp/server"
 import { consumeRateLimit } from "@/features/rate-limits/service"
@@ -31,10 +33,14 @@ export async function POST(request: Request) {
   }
 
   // El cuerpo se lee de una copia; el transporte lee el original
-  const body: unknown = await request
-    .clone()
-    .json()
-    .catch(() => undefined)
+  const read = await readMcpBody(request)
+  if (!read.ok) {
+    return Response.json(BODY_TOO_LARGE, {
+      status: 413,
+      headers: { "Cache-Control": "no-store" }
+    })
+  }
+  const body = read.body
 
   // Un lote correría varias tools con un solo cupo del rate limit
   if (isJsonRpcBatch(body)) {

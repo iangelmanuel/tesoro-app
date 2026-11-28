@@ -7,6 +7,55 @@
 // rechaza antes del transporte.
 import { toolError } from "./tools/result"
 
+/**
+ * Tope del cuerpo de una petición al MCP. La tool más grande
+ * (import_statement, hasta SITE.mcp.statementLimit filas) queda muy por
+ * debajo; más que esto se rechaza antes de parsear (dos veces: aquí y en el
+ * transporte).
+ */
+export const MAX_MCP_BODY_BYTES = 1_000_000
+
+/** Error JSON-RPC para un cuerpo demasiado grande, sin id */
+export const BODY_TOO_LARGE = {
+  jsonrpc: "2.0",
+  id: null,
+  error: {
+    code: -32600,
+    message: "El mensaje es demasiado grande."
+  }
+} as const
+
+export type McpBody = { ok: true; body: unknown } | { ok: false }
+
+/**
+ * Lee el JSON de una copia de la petición (el transporte lee el original) si
+ * no pasa de MAX_MCP_BODY_BYTES. Content-Length corta antes de leer; sin él,
+ * se mide lo leído. Un cuerpo que no es JSON queda en `undefined`.
+ */
+export async function readMcpBody(
+  request: Request,
+  maxBytes = MAX_MCP_BODY_BYTES
+): Promise<McpBody> {
+  const declared = Number(request.headers.get("content-length"))
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    return { ok: false }
+  }
+
+  const text = await request
+    .clone()
+    .text()
+    .catch(() => "")
+  if (new TextEncoder().encode(text).byteLength > maxBytes) {
+    return { ok: false }
+  }
+
+  try {
+    return { ok: true, body: JSON.parse(text) as unknown }
+  } catch {
+    return { ok: true, body: undefined }
+  }
+}
+
 /** El cuerpo es un lote JSON-RPC (array de mensajes) */
 export function isJsonRpcBatch(body: unknown): boolean {
   return Array.isArray(body)

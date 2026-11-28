@@ -351,7 +351,10 @@ de cliente.
    leer y `... writable_workspace_ids()` para escribir. Así Postgres arma el
    conjunto una vez por consulta (InitPlan) en vez de evaluar
    `is_workspace_owner(workspace_id)` por fila. Cada llave foránea lleva su
-   índice. Agrega la tabla a la matriz de
+   índice. Lleva también las cuatro políticas restrictivas de agente
+   (`<tabla>_agent_select` / `_insert` / `_update` / `_delete` con
+   `mcp_agent_allowed`, SPEC 58); `round_2_hardening.test.sql` falla si
+   faltan. Agrega la tabla a la matriz de
    `supabase/tests/rls_workspace_access.test.sql` y corre `supabase test db`;
    luego `supabase db push` y regenera `src/types/database.ts`.
 3. Crea `src/features/<área>/` con `schemas.ts` y `types.ts`.

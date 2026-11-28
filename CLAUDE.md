@@ -33,7 +33,7 @@ definan detalles, por ejemplo los factores y pesos del score.
 
 ## Comandos
 
-Usa pnpm **12.18.0** (`packageManager`) con Node ≥ 24.19.0. Si el pnpm global
+Usa pnpm **12.18.0** (`packageManager`) con Node ≥ 26.13.0. Si el pnpm global
 de la máquina es más viejo, antepone `npx -y pnpm@12.18.0`.
 
 ```bash

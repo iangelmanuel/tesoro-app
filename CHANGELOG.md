@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Round 2 audit fixes (SPEC 58).** The sign-in redirect target is checked again after URL normalization. MCP agent tokens only count against the MCP rate limit, and only while the agent is still authorized; an agent token without a session is rejected in the database. `undo_import` only touches rows of the import's workspace. Budgets, debts, debt entries, goals, goal contributions and recurring expenses no longer accept writes in a business workspace marked for deletion. `import_recurring_expenses` caps new categories at 2,000 and `/api/mcp` rejects bodies over 1 MB (413). A pgTAP catalog test requires the agent policies on every RLS table. CI runs on `ubuntu-24.04` and Dependabot waits 7 days before proposing a new npm version.
+
 ## [0.4.0] — 2026-11-27
 
 Closes the performance series (SPEC 56a, 56b, 56c and 57): database and server, client bundle, dashboard render and hydration, and the landing and public pages. No breaking changes.

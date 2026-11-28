@@ -58,6 +58,8 @@ en el panel del proyecto. Estado: **pendiente** hasta que el dueño lo marque.
 | OAuth Server: vida del access token de los agentes                       | Authentication → OAuth Server                | La más corta que acepten los clientes; la revocación corta en la base de datos al borrar la sesión | Pendiente               |
 | OAuth Server: forma del token                                            | Decodificar un token de una cuenta de prueba | `role: authenticated`, `client_id` y `session_id` (lo que asume `mcp_agent_allowed`)               | Confirmado (2026-11-28) |
 | Bucket `avatars`                                                         | Storage → Buckets                            | Público, 1 MB, solo `image/webp`                                                                   | Pendiente               |
+| `statement_timeout` de `authenticated` y `authenticator`                 | SQL de solo lectura sobre `pg_roles`         | 8 s o menos (acota cada RPC de reportes)                                                           | Pendiente               |
+| Tamaño máximo del cuerpo en la API y tope de gasto                       | Settings → API / Billing                     | Los valores por defecto, con el tope de gasto activo                                               | Pendiente               |
 
 ### Riesgos conocidos
 
@@ -70,3 +72,48 @@ en el panel del proyecto. Estado: **pendiente** hasta que el dueño lo marque.
 - **Cambio de contraseña en las primeras 24 h de una sesión.** Secure
   password change pide reautenticar solo con sesiones de más de 24 h. Si el
   proyecto ofrece "Require current password", queda cerrado del todo.
+- **RPC de reportes con periodos largos.** `monthly_totals`,
+  `score_monthly_inputs`, `recurring_occurrences` y
+  `account_balances_by_month` aceptan cualquier rango de fechas, porque las
+  fechas del usuario no tienen tope y un límite rompería exportaciones
+  legítimas. Cada llamada la corta `statement_timeout` (ver el checklist).
+
+## Auditorías
+
+Rondas de la skill `security-audit` de Cloudflare en modo completo, solo de
+fuente (ver SPEC 58). Los hallazgos que necesitaban ejecución se
+resolvieron con un test (pgTAP o Vitest) que falla sin el arreglo.
+
+### Ronda 1
+
+- 6 hallazgos `needs_validation`, ningún `confirmed` en la auditoría.
+- Resueltos con test y arreglados: 4 (redirección tras el login, RPC de
+  importar en una empresa marcada, autoridad de los agentes MCP en la base de
+  datos, lotes JSON-RPC en el MCP).
+- Arreglado en parte: 1 (cambio de contraseña sin reautenticar; el resto es
+  configuración del panel).
+- Pendiente del dueño: 1 (vinculación de identidades sin confirmar el email).
+
+### Ronda 2
+
+- 10 registros: 4 de la ronda 1 rechazados (arreglados), 6
+  `needs_validation`; ningún `confirmed` en la auditoría.
+- Resueltos con test y arreglados: 2 (normalización de la redirección tras el
+  login; cupos del rate limit gastados con un token de agente).
+- Siguen pendientes del dueño: 4 (los 2 de la ronda 1 y 2 de recursos:
+  periodos de las RPC de reportes y volumen de escrituras directas; ver
+  riesgos conocidos y el checklist).
+- Endurecimiento sin hallazgo propio:
+  - un token de agente sin `session_id` ya no pasa `mcp_agent_allowed`;
+  - `undo_import` solo toca filas del espacio de la importación;
+  - budgets, deudas, entradas de deuda, metas, aportes y gastos fijos ya no
+    reciben escrituras en una empresa marcada para borrar;
+  - tope de 2.000 categorías nuevas en `import_recurring_expenses`;
+  - tope de 1 MB al cuerpo de `/api/mcp` (413);
+  - un test de catálogo exige las cuatro políticas de agente en toda tabla
+    con RLS;
+  - runner de CI fijo (`ubuntu-24.04`) y espera de 7 días en Dependabot
+    para npm.
+- Quedan como notas, sin cambio: `'unsafe-inline'` en `script-src` (la CSP
+  no lleva nonce a propósito), el limitador deja pasar si la RPC falla y las
+  ventanas fijas permiten hasta el doble en el borde.

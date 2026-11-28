@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Espera una semana antes de proponer una versión recién publicada: un
+    # paquete comprometido suele detectarse y retirarse en ese plazo
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       next:

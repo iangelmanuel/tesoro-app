@@ -146,210 +146,210 @@ components:
 
 ## Overview
 
-**Creative North Star: "El cofre en orden"**
+**Creative North Star: "The chest in order" ("El cofre en orden")**
 
-Tesoro se ve como lo que promete: registros sueltos que, uno a uno, quedan ordenados. Es un sistema oscuro por defecto, sobre una base casi negra, donde las cifras son las protagonistas y todo lo demás se retira. Las superficies no llevan borde; se separan por el contraste entre fondo y tarjeta y por una elevación muy contenida (una sombra difusa en claro, un brillo superior de 1 px en oscuro). La densidad es media: pocas métricas, bien explicadas, con aire entre bloques.
+Tesoro looks like what it promises: loose records that, one by one, fall into order. It is a dark-by-default system on a near-black base, where the figures are the protagonists and everything else steps back. Surfaces carry no border; they're separated by the contrast between background and card and by a very restrained elevation (a diffuse shadow in light, a 1 px top highlight in dark). Density is medium: few metrics, well explained, with air between blocks.
 
-El color es escaso y significa algo. Fuera de los espacios el primario es neutro; dentro, un solo acento por espacio (emerald en Personal, naranja en Empresa) que cambia por ruta y nunca por props. Ingresos, gastos y balance tienen tokens propios que sirven a la vez de texto y de serie de gráfica. La landing lleva el mismo mundo a una escala mayor, siempre en claro y sobre blanco puro: abre con un video de ambiente (manos, billetes, una libreta, un pequeño negocio) en verde claro de marca que se funde con el blanco de la página, con el titular grande y apretado en Atkinson Hyperlegible Next encima; más abajo, videos reales de la app en marcos claros. El selector de tema solo existe en el dashboard.
+Color is scarce and means something. Outside the workspaces the primary is neutral; inside, a single accent per workspace (emerald in Personal, orange in Empresa) that changes by route and never through props. Income, expenses and balance have their own tokens that work both as text and as chart series. The landing carries the same world at a larger scale, always light and on pure white: it opens with an ambient video (hands, banknotes, a notebook, a small business) in light brand green that blends into the page's white, with the large, tight headline in Atkinson Hyperlegible Next on top; further down, real videos of the app in light frames. The theme switcher only exists in the dashboard.
 
-El movimiento llega lento y sin rebote. Una sola curva (expo.out) gobierna la landing; el dashboard se mueve poco y rápido. Todo respeta `prefers-reduced-motion`.
+Motion arrives slowly and without bounce. A single curve (expo.out) governs the landing; the dashboard moves little and fast. Everything respects `prefers-reduced-motion`.
 
 **Key Characteristics:**
 
-- Oscuro por defecto, claro disponible, con el mismo lenguaje en los dos temas.
-- Tarjetas sin borde, radios grandes (24 px) y controles en pill.
-- Un solo acento por espacio; el resto es neutro de matiz 264.
-- Color por significado: dinero y estados desde tokens, nunca desde la paleta cruda de Tailwind.
-- Atkinson Hyperlegible Next en todo (también en los PDF), con cifras tabulares.
-- Movimiento corto en la app, revelados de 0.7 s en la landing, una sola curva.
+- Dark by default, light available, with the same language in both themes.
+- Borderless cards, large radii (24 px) and pill controls.
+- A single accent per workspace; the rest is hue-264 neutral.
+- Color by meaning: money and states from tokens, never from Tailwind's raw palette.
+- Atkinson Hyperlegible Next everywhere (also in the PDFs), with tabular figures.
+- Short motion in the app, 0.7 s reveals on the landing, a single curve.
 
 ## Colors
 
-Neutros fríos de un solo matiz (264), un primario por espacio y una familia semántica para el dinero y los estados; cada par texto/fondo cumple AA en claro y oscuro.
+Cool single-hue neutrals (264), one primary per workspace and a semantic family for money and states; every text/background pair passes AA in light and dark.
 
 ### Primary
 
-- **Emerald de Personal** (`accent-personal`, emerald-700): relleno de botones primarios, pestaña activa y acentos del espacio Personal, con texto blanco (5.22:1). Es el tono 700 a propósito: el primero que da AA con blanco.
-- **Emerald brillante** (`accent-personal-bright`): solo en oscuro, para el anillo de foco y el texto suave del acento, porque el 700 no contrasta con el fondo casi negro.
-- **Naranja de Empresa** (`accent-business`, orange-700) y **Naranja brillante** (`accent-business-bright`): los mismos papeles en el espacio Empresa.
-- **Color de espacio fuera del dashboard** (`--workspace-personal`, `--workspace-business`): el 700 en claro y el brillante en oscuro, como marca gráfica (≥ 3:1). Solo para la landing, donde Personal y Empresa se muestran a la vez y `--accent` no sirve.
-- **Primario neutro** (`accent-neutral-dark` / `accent-neutral-light`): el primario fuera de los espacios (landing, auth, cuenta). En oscuro es casi blanco con texto oscuro; en claro, casi negro con texto claro.
+- **Personal emerald** (`accent-personal`, emerald-700): fill of primary buttons, the active tab and the Personal workspace's accents, with white text (5.22:1). It's the 700 shade on purpose: the first one that passes AA with white.
+- **Bright emerald** (`accent-personal-bright`): dark mode only, for the focus ring and the accent's soft text, because the 700 doesn't contrast with the near-black background.
+- **Empresa orange** (`accent-business`, orange-700) and **bright orange** (`accent-business-bright`): the same roles in the Empresa workspace.
+- **Workspace color outside the dashboard** (`--workspace-personal`, `--workspace-business`): the 700 in light and the bright one in dark, as a graphic mark (≥ 3:1). Only for the landing, where Personal and Empresa are shown side by side and `--accent` doesn't work.
+- **Neutral primary** (`accent-neutral-dark` / `accent-neutral-light`): the primary outside the workspaces (landing, auth, account). In dark it's near white with dark text; in light, near black with light text.
 
 ### Secondary
 
-- **Emerald de marca** (`brand`, emerald-500): el color del isotipo. No cambia con el tema ni con el espacio. Como texto pequeño se usa mezclado con el foreground (utilidad `text-brand`, 5.06:1 en claro, 11.74:1 en oscuro), nunca puro.
+- **Brand emerald** (`brand`, emerald-500): the mark's color. It doesn't change with the theme or the workspace. As small text it's used mixed with the foreground (`text-brand` utility, 5.06:1 in light, 11.74:1 in dark), never pure.
 
 ### Tertiary
 
-- **Verde ingreso, rojo gasto y azul balance** (`income-*`, `expense-*`, `balance-*`): texto ≥ 4.5:1 sobre superficie y fondo, y series de gráfica en ese orden fijo. En la landing, `--income` es además el verde de acento: viñetas de las promesas, subrayado de enlaces, checks de los espacios y los siete tonos de la barra de factores del score.
-- **Estados** (`success-*`, `warning-*`, `danger-*`): green-700/amber-700/rojo en claro y sus 400 en oscuro, para chips, barras y errores. El botón de peligro en oscuro usa su propio relleno (`danger-button-night`, red-600) con texto blanco; `--danger` sigue en red-400 para texto.
-- **Categorías y serie neutra** (`--category-*`, `--chart-1…5` en `globals.css`): 12 colores que el usuario elige por categoría (tono 500–600 en claro, 400 en oscuro, ≥ 3:1) y una serie slate escalonada para gráficas sin significado.
+- **Income green, expense red and balance blue** (`income-*`, `expense-*`, `balance-*`): text ≥ 4.5:1 on surface and background, and chart series in that fixed order. On the landing, `--income` is also the accent green: the promises' bullets, link underlines, the workspaces' checks and the seven shades of the score's factor bar.
+- **States** (`success-*`, `warning-*`, `danger-*`): green-700/amber-700/red in light and their 400s in dark, for chips, bars and errors. The danger button in dark uses its own fill (`danger-button-night`, red-600) with white text; `--danger` stays at red-400 for text.
+- **Categories and neutral series** (`--category-*`, `--chart-1…5` in `globals.css`): 12 colors the user picks per category (500–600 shade in light, 400 in dark, ≥ 3:1) and a stepped slate series for charts without meaning.
 
 ### Neutral
 
-- **Noche profunda** (`night-background`, ≈ `#07080a`): fondo de página en oscuro.
-- **Tarjeta grafito** (`night-surface`, ≈ `#16171a`), **grafito medio** (`night-surface-secondary`) y **overlay** (`night-overlay`): tarjetas, niveles internos y diálogos/menús, escalonados para que cada nivel se lea sin borde.
-- **Gris de control** (`night-default`) y **relleno de campo** (`night-field`): ítem activo del aside, chips neutros y hover de filas; los campos van más claros que la tarjeta y el modal.
-- **Texto** (`night-foreground`) y **texto atenuado** (`night-muted`, 7.06:1 sobre la tarjeta).
-- **Papel gris** (`day-background`, `#f1f2f5`), **tarjeta blanca** (`day-surface`), y sus equivalentes `day-*`: la misma estructura en claro, en el dashboard y la auth.
-- **Blanco de sitio** (`site-background-day`, `#FFFFFF`) y **tarjeta de sitio** (`site-surface-day`): las páginas públicas en claro (`data-surface="site"`). La tarjeta baja a un gris muy suave para seguir separándose del blanco, sin borde y con la misma sombra.
-- **Sombra del hero** (`hero-shade`): verde casi negro (`oklch(0.16 0.012 165)`), 55 % → 0 en el 18 % de arriba y 92 % → 0 desde abajo hasta el 72 %. **Verde del hero** (`hero-accent`, emerald-300): la segunda parte del slogan sobre esa sombra.
+- **Deep night** (`night-background`, ≈ `#07080a`): page background in dark.
+- **Graphite card** (`night-surface`, ≈ `#16171a`), **mid graphite** (`night-surface-secondary`) and **overlay** (`night-overlay`): cards, inner levels and dialogs/menus, stepped so each level reads without a border.
+- **Control gray** (`night-default`) and **field fill** (`night-field`): the aside's active item, neutral chips and row hover; fields are lighter than the card and the modal.
+- **Text** (`night-foreground`) and **muted text** (`night-muted`, 7.06:1 on the card).
+- **Gray paper** (`day-background`, `#f1f2f5`), **white card** (`day-surface`), and their `day-*` equivalents: the same structure in light, in the dashboard and auth.
+- **Site white** (`site-background-day`, `#FFFFFF`) and **site card** (`site-surface-day`): the public pages in light (`data-surface="site"`). The card drops to a very soft gray to keep separating from the white, without border and with the same shadow.
+- **Hero shade** (`hero-shade`): near-black green (`oklch(0.16 0.012 165)`), 55 % → 0 in the top 18 % and 92 % → 0 from the bottom up to 72 %. **Hero green** (`hero-accent`, emerald-300): the second half of the slogan on that shade.
 
 ### Named Rules
 
-**La Regla de Un Acento.** Cada pantalla tiene un solo primario, y lo decide la ruta: `WorkspaceThemeRoot` pinta `data-workspace` y `globals.css` lo aplica con `:has()`. Un color de espacio nunca se pasa por props ni se escribe en un componente.
+**The One Accent Rule.** Each screen has a single primary, and the route decides it: `WorkspaceThemeRoot` sets `data-workspace` and `globals.css` applies it with `:has()`. A workspace color is never passed through props nor written in a component.
 
-**La Regla del Texto Blanco.** Todo botón de color lleva texto blanco sobre un tono 700 (o red-600 en peligro oscuro). Si un relleno nuevo no da 4.5:1 con blanco, se oscurece el relleno; no se cambia el texto.
+**The White Text Rule.** Every colored button carries white text on a 700 shade (or red-600 for dark danger). If a new fill doesn't reach 4.5:1 with white, the fill gets darker; the text doesn't change.
 
-**La Regla del Significado.** Ingresos, gastos, balance y estados salen de sus tokens (`tone.ts` para chips, barras y cifras). La paleta cruda de Tailwind (`emerald-*`, `amber-*`, `rose-*`…) no se usa para color de interfaz. Un aumento de gastos se pinta como malo aunque el número suba.
+**The Meaning Rule.** Income, expenses, balance and states come from their tokens (`tone.ts` for chips, bars and figures). Tailwind's raw palette (`emerald-*`, `amber-*`, `rose-*`…) is not used for interface color. An increase in expenses is painted as bad even though the number goes up.
 
 ## Typography
 
-**Display Font:** Atkinson Hyperlegible Next (local, `--font-sans`, con `ui-sans-serif, system-ui`)
-**Body Font:** Atkinson Hyperlegible Next (local, `--font-sans`, con `ui-sans-serif, system-ui`)
+**Display Font:** Atkinson Hyperlegible Next (local, `--font-sans`, with `ui-sans-serif, system-ui`)
+**Body Font:** Atkinson Hyperlegible Next (local, `--font-sans`, with `ui-sans-serif, system-ui`)
 
-**Character:** Una sola familia, de peso 600 y tracking cerrado en los títulos, regular y atenuada en el texto de apoyo. La jerarquía la dan el tamaño y el color, no una segunda fuente.
+**Character:** A single family, weight 600 and tight tracking in titles, regular and muted in supporting text. Hierarchy comes from size and color, not from a second typeface.
 
 ### Hierarchy
 
-- **Display** (600, `text-balance`): el H1 del hero (3rem → 3.75rem → 4.5rem, interlineado 0.95, tracking −0.035em) y el título del cierre de la landing (2.25rem → 3.75rem, interlineado 1, tracking −0.025em), que repiten el slogan.
-- **Headline** (600, 1.875rem → 2.25rem, tracking −0.025em): el `<h2>` de cada sección de la landing (`SectionHeading`), máximo 42 rem de ancho, con `text-balance`.
-- **Title** (600, 1.25rem): títulos de tarjeta en la landing; en el dashboard, el `<h1>` único del header y los `<h2>` de `CardHeading`.
-- **Body lead** (400, 1.125rem, atenuado): bajada del hero y descripción de sección, con `text-pretty`, máximo ~36 rem.
-- **Body** (400, 1rem): texto corrido.
-- **Label** (500, 0.875rem): etiquetas, chips, pestañas, nombres de factores. Sin mayúsculas sostenidas ni tracking abierto.
-- **Figure** (600, `tabular-nums`): montos, KPIs, tablas, ejes y porcentajes; las fechas y porcentajes llevan espacio duro para no partirse.
+- **Display** (600, `text-balance`): the hero H1 (3rem → 3.75rem → 4.5rem, line height 0.95, tracking −0.035em) and the landing's closing title (2.25rem → 3.75rem, line height 1, tracking −0.025em), which repeat the slogan.
+- **Headline** (600, 1.875rem → 2.25rem, tracking −0.025em): each landing section's `<h2>` (`SectionHeading`), at most 42 rem wide, with `text-balance`.
+- **Title** (600, 1.25rem): card titles on the landing; in the dashboard, the header's single `<h1>` and `CardHeading`'s `<h2>`s.
+- **Body lead** (400, 1.125rem, muted): the hero subhead and section descriptions, with `text-pretty`, at most ~36 rem.
+- **Body** (400, 1rem): running text.
+- **Label** (500, 0.875rem): labels, chips, tabs, factor names. No sustained uppercase or open tracking.
+- **Figure** (600, `tabular-nums`): amounts, KPIs, tables, axes and percentages; dates and percentages carry a non-breaking space so they don't split.
 
 ### Named Rules
 
-**La Regla del Título Solo.** Un título se sostiene sin etiqueta encima: ni eyebrow, ni kicker, ni texto en versalitas sobre el `<h2>`. Una sola `<h1>` por pantalla; en el dashboard la pone el header.
+**The Lone Title Rule.** A title stands on its own without a label above it: no eyebrow, no kicker, no small caps over the `<h2>`. A single `<h1>` per screen; in the dashboard the header sets it.
 
-**La Regla de la Cifra Quieta.** Todo número que se compara lleva `tabular-nums`. Los saldos y totales pasan por `<Amount />` para poder ocultarse.
+**The Still Figure Rule.** Every number that gets compared carries `tabular-nums`. Balances and totals go through `<Amount />` so they can be hidden.
 
 ## Layout
 
-En la landing, cada sección es una franja de ancho completo con un contenedor centrado de 72 rem (`max-w-6xl`), márgenes de 16 px (24 px desde 640 px) y padding vertical de 80 px (96 px desde 640 px); el cierre sube a 96/128 px. El hero ocupa toda la primera pantalla, con el texto abajo a la izquierda (máx. 56 rem) y el video detrás, fundido con el blanco. Las secciones con contenido de apoyo usan una grilla de dos columnas desde 1024 px (score `26rem / 1fr`, con la tarjeta fija al hacer scroll; recorrido de funciones `21rem / 1fr`; espacios `1fr / 1fr`) y se apilan en móvil. La única franja tintada es la de los espacios (`--highlight` al 40 %); el resto va sobre el fondo. El ritmo interno se apoya en saltos de 24 y 40 px entre bloques.
+On the landing, each section is a full-width band with a centered 72 rem container (`max-w-6xl`), 16 px margins (24 px from 640 px) and 80 px vertical padding (96 px from 640 px); the closing goes up to 96/128 px. The hero takes the whole first screen, with the text at the bottom left (max. 56 rem) and the video behind it, blended into the white. Sections with supporting content use a two-column grid from 1024 px (score `26rem / 1fr`, with the card sticky on scroll; feature tour `21rem / 1fr`; workspaces `1fr / 1fr`) and stack on mobile. The only tinted band is the workspaces one (`--highlight` at 40 %); the rest sits on the background. The inner rhythm relies on 24 and 40 px steps between blocks.
 
-En el dashboard, aside a la izquierda y header con el único título y los accesos rápidos. Por debajo de 768 px el aside pasa a un Drawer, aparece la barra inferior con [+] al centro y la hoja de acciones rápidas, y todo control mide 44 px o más (56 px las acciones de la hoja). Las tablas se deslizan en horizontal dentro de `ScrollTable` en vez de convertirse en tarjetas.
+In the dashboard, the aside on the left and the header with the single title and the quick actions. Below 768 px the aside becomes a Drawer, the bottom bar appears with [+] in the center plus the quick actions sheet, and every control measures 44 px or more (56 px for the sheet's actions). Tables scroll horizontally inside `ScrollTable` instead of turning into cards.
 
-**Scrollbar.** Fina en todo el proyecto, sin carril, con el gris neutro de matiz 264 (`--scrollbar`, que se aclara u oscurece con el tema, y `--scrollbar-hover`).
+**Scrollbar.** Thin across the whole project, without a track, in the hue-264 neutral gray (`--scrollbar`, which lightens or darkens with the theme, and `--scrollbar-hover`).
 
-**La Regla del Pulgar.** Por debajo de 768 px ningún control táctil mide menos de 44 × 44 px.
+**The Thumb Rule.** Below 768 px no touch control measures less than 44 × 44 px.
 
 ## Elevation & Depth
 
-Sistema híbrido y muy contenido: la profundidad la da primero el escalón tonal entre fondo, tarjeta y overlay, y luego una sombra de dos niveles que cambia de naturaleza con el tema. En claro es una sombra teñida con el foreground (nunca negro puro), fina de contacto y difusa ambiental. En oscuro es un brillo superior de 1 px, la luz que cae sobre el borde alto, más una sombra profunda. No hay trazo alrededor de ninguna superficie.
+A hybrid and very restrained system: depth comes first from the tonal step between background, card and overlay, and then from a two-level shadow whose nature changes with the theme. In light it's a shadow tinted with the foreground (never pure black), a thin contact one and a diffuse ambient one. In dark it's a 1 px top highlight, the light falling on the top edge, plus a deep shadow. There is no stroke around any surface.
 
 ### Shadow Vocabulary
 
-- **Tarjeta** (`--surface-shadow`; claro `0 1px 2px 0 oklch(0.21 0.016 265 / 0.05), 0 6px 20px -4px oklch(0.21 0.016 265 / 0.07)`; oscuro `inset 0 1px 0 0 oklch(1 0 0 / 0.055), 0 8px 24px -10px oklch(0 0 0 / 0.5)`): toda superficie sobre el fondo, incluidas listas, ítems de grilla, notas, pestaña activa del recorrido y tarjetas de la landing.
-- **Overlay** (`--overlay-shadow`; claro `0 2px 6px 0 … / 0.06, 0 18px 44px -10px … / 0.16`; oscuro `inset 0 1px 0 0 oklch(1 0 0 / 0.08), 0 18px 44px -10px oklch(0 0 0 / 0.7)`): menús, diálogos, popovers, tooltips y el overlay de arrastre.
+- **Card** (`--surface-shadow`; light `0 1px 2px 0 oklch(0.21 0.016 265 / 0.05), 0 6px 20px -4px oklch(0.21 0.016 265 / 0.07)`; dark `inset 0 1px 0 0 oklch(1 0 0 / 0.055), 0 8px 24px -10px oklch(0 0 0 / 0.5)`): every surface on the background, including lists, grid items, notes, the tour's active tab and landing cards.
+- **Overlay** (`--overlay-shadow`; light `0 2px 6px 0 … / 0.06, 0 18px 44px -10px … / 0.16`; dark `inset 0 1px 0 0 oklch(1 0 0 / 0.08), 0 18px 44px -10px oklch(0 0 0 / 0.7)`): menus, dialogs, popovers, tooltips and the drag overlay.
 
 ### Named Rules
 
-**La Regla de Un Nivel.** Cada pila de tarjetas lleva una sola sombra: lo anidado dentro de una tarjeta se separa por tono (`--secondary`, `--highlight`, `--subtle`), no con otra sombra.
+**The One Level Rule.** Each stack of cards carries a single shadow: what's nested inside a card is separated by tone (`--secondary`, `--highlight`, `--subtle`), not by another shadow.
 
-**La Regla Sin Halo.** La luz no se pinta con degradados: nada de resplandores radiales, focos ni manchas de color detrás del contenido.
+**The No Halo Rule.** Light isn't painted with gradients: no radial glows, spotlights or color blobs behind the content.
 
 ## Shapes
 
-Formas amplias y amables, sin aristas duras. Las tarjetas y paneles usan un radio grande (24 px), igual que el marco de los videos y la pestaña activa del recorrido. Botones, pestañas, selects, filtros, chips y la barra de factores del score son pill (9999 px). Los campos de formulario van a 20 px, que a su altura de 36–40 px se lee como pill. Las barras de las gráficas redondean solo su borde superior (4 px). Los puntos (viñetas, leyendas, factores) son círculos de 6–10 px. El isotipo, un cofre sobre un cuadro redondeado, es la única silueta recurrente.
+Broad, friendly shapes, without hard edges. Cards and panels use a large radius (24 px), as do the video frame and the tour's active tab. Buttons, tabs, selects, filters, chips and the score's factor bar are pills (9999 px). Form fields go at 20 px, which at their 36–40 px height reads as a pill. Chart bars round only their top edge (4 px). Dots (bullets, legends, factors) are 6–10 px circles. The mark, a chest on a rounded square, is the only recurring silhouette.
 
 ## Components
 
 ### Buttons
 
-Firmes y redondos; el color solo aparece en el principal.
+Solid and round; color only appears on the primary one.
 
-- **Shape:** pill (9999 px), `Button` / `buttonVariants` de `src/components/ui/button.tsx` (shadcn sobre Base UI), con `onClick` y `disabled`.
-- **Primary:** relleno del primario de la ruta con texto blanco dentro de un espacio; neutro (claro sobre oscuro) en la landing. En la landing va en tamaño `lg` y con flecha.
-- **Hover / Focus:** hover más oscuro (`--primary` mezclado con 12 % de negro), nunca más claro; anillo de foco con `--ring` (`--accent-bright` en oscuro). En la landing, los CTA se levantan 2 px al pasar y se comprimen al 97 % al pulsar (resorte 420/30).
-- **Secondary:** `outline` solo para la acción secundaria del hero ("Ver la demo"). En barras de herramientas del dashboard, `ghost` con relleno de superficie (`CONTROL_BUTTON`), nunca `outline`.
-- **Danger:** en oscuro, red-600 con texto blanco; las acciones destructivas van al final de los menús.
-- **Enlaces de texto:** las acciones terciarias (código abierto, "Ya tengo cuenta") son enlaces con subrayado de 2 px en `--income` al 40 % que se completa al pasar, de 44 px de alto, para no competir con el CTA.
+- **Shape:** pill (9999 px), `Button` / `buttonVariants` from `src/components/ui/button.tsx` (shadcn on Base UI), with `onClick` and `disabled`.
+- **Primary:** filled with the route's primary and white text inside a workspace; neutral (light on dark) on the landing. On the landing it comes in size `lg` and with an arrow.
+- **Hover / Focus:** darker on hover (`--primary` mixed with 12 % black), never lighter; focus ring with `--ring` (`--accent-bright` in dark). On the landing, CTAs lift 2 px on hover and compress to 97 % on press (420/30 spring).
+- **Secondary:** `outline` only for the hero's secondary action ("Ver la demo"). In dashboard toolbars, `ghost` with a surface fill (`CONTROL_BUTTON`), never `outline`.
+- **Danger:** in dark, red-600 with white text; destructive actions go at the end of menus.
+- **Text links:** tertiary actions (open source, "Ya tengo cuenta") are links with a 2 px underline in `--income` at 40 % that fills in on hover, 44 px tall, so they don't compete with the CTA.
 
 ### Chips
 
-- **Style:** pill sin borde, 0.875rem. Estados desde `TONE_BADGE_CLASSES` (`*-soft` con su `*-soft-foreground`, ≥ 6.3:1); `info` usa `--balance` al 15 %; neutro en `--highlight` con texto atenuado.
-- **State:** el filtro activo va en `accent-soft`; los inactivos, en el gris de superficie.
+- **Style:** borderless pill, 0.875rem. States from `TONE_BADGE_CLASSES` (`*-soft` with its `*-soft-foreground`, ≥ 6.3:1); `info` uses `--balance` at 15 %; neutral in `--highlight` with muted text.
+- **State:** the active filter goes in `accent-soft`; inactive ones, in the surface gray.
 
 ### Cards / Containers
 
 - **Corner Style:** 24 px.
-- **Background:** `--card` sobre `--background`; dentro, niveles `--secondary` y `--highlight`.
-- **Shadow Strategy:** `--surface-shadow`, un solo nivel (ver Elevation & Depth).
-- **Border:** ninguno. Nunca `rounded-xl border` ni `border-dashed`; las listas usan divisores `--border` al 70 % entre filas.
-- **Internal Padding:** 20 px en ítems de grilla y filas de lista (16 × 20 px), 24–32 px en las tarjetas de la landing.
-- **Piezas propias:** `StatCard` (KPI), `CardHeading`, `EmptyState` / `CardEmpty`, el `…Skeleton` de cada componente y las clases de `surface.ts`.
+- **Background:** `--card` on `--background`; inside, `--secondary` and `--highlight` levels.
+- **Shadow Strategy:** `--surface-shadow`, a single level (see Elevation & Depth).
+- **Border:** none. Never `rounded-xl border` or `border-dashed`; lists use `--border` dividers at 70 % between rows.
+- **Internal Padding:** 20 px on grid items and list rows (16 × 20 px), 24–32 px on landing cards.
+- **Our own pieces:** `StatCard` (KPI), `CardHeading`, `EmptyState` / `CardEmpty`, each component's `…Skeleton` and the classes in `surface.ts`.
 
 ### Inputs / Fields
 
-- **Style:** relleno suave sin trazo (`--field-background`; `--field-border` transparente), radio de 20 px. En oscuro el campo es más claro que la tarjeta y que el modal.
-- **Focus:** anillo de foco; el relleno no cambia.
-- **Error / Disabled:** `FieldError` dentro del campo, texto en `--destructive`; validación del servidor (Zod), anunciada con `aria-invalid` + `aria-describedby`.
+- **Style:** soft fill without stroke (`--field-background`; transparent `--field-border`), 20 px radius. In dark the field is lighter than the card and the modal.
+- **Focus:** focus ring; the fill doesn't change.
+- **Error / Disabled:** `FieldError` inside the field, text in `--destructive`; server validation (Zod), announced with `aria-invalid` + `aria-describedby`.
 
 ### Navigation
 
-- **Header público:** una sola línea, sin pastillas ni divisores: logo, navegación como texto atenuado, GitHub con estrellas, "Iniciar sesión" como texto y "Crear cuenta" compacto (36 px). Sin selector de tema: las páginas públicas van siempre en claro. Sticky: transparente y en blanco mientras está sobre el video del hero (`.on-media`) y, con scroll, el fondo de la página al 70–80 % con desenfoque y una línea de 1 px de `--border` como sombra (no borde, para no sumar alto), en 300 ms.
-- **Aside del dashboard:** logo, pestañas Personal / Empresa, navegación con el ítem activo en `--highlight`; abajo solo el menú de cuenta. En móvil, Drawer más barra inferior de 4 destinos y [+].
-- **Menú de cuenta:** cabecera con avatar → Cuenta → Ayuda (↗, issues de GitHub) → Tema → Cerrar sesión. El tema es una píldora Claro / Oscuro dentro del mismo menú (selección única, no cierra el menú, se recorre con flechas); la opción activa va en superficie con sombra.
+- **Public header:** a single line, without pills or dividers: logo, navigation as muted text, GitHub with stars, "Iniciar sesión" as text and a compact "Crear cuenta" (36 px). No theme switcher: public pages are always light. Sticky: transparent and white while over the hero video (`.on-media`) and, on scroll, the page background at 70–80 % with blur and a 1 px `--border` line as a shadow (not a border, so it doesn't add height), in 300 ms.
+- **Dashboard aside:** logo, Personal / Empresa tabs, navigation with the active item in `--highlight`; at the bottom only the account menu. On mobile, a Drawer plus a bottom bar with 4 destinations and [+].
+- **Account menu:** header with avatar → Cuenta → Ayuda (↗, GitHub issues) → Tema → Cerrar sesión. The theme is a Claro / Oscuro pill inside the same menu (single selection, doesn't close the menu, navigable with arrow keys); the active option sits on a surface with shadow.
 
-### Selector de mes
+### Month switcher
 
-Una sola píldora `‹ mes ›` (`MonthSwitcher`) en todo el dashboard: 44 px de alto, flechas de 44 px en el teléfono y 40 px en escritorio, mes en texto con `aria-live`. Sobre la página va en `--card`; dentro de una tarjeta, un nivel más (`--secondary`) para no perderse, a la derecha de la cabecera y a todo el ancho bajo el título en el teléfono.
+A single `‹ month ›` pill (`MonthSwitcher`) across the whole dashboard: 44 px tall, 44 px arrows on phones and 40 px on desktop, the month as text with `aria-live`. On the page it sits on `--card`; inside a card, one level up (`--secondary`) so it doesn't get lost, to the right of the heading and full width under the title on phones.
 
-### Paneles de detalle
+### Detail panels
 
-`DetailSheet`: a la derecha en escritorio y abajo con asa en el teléfono, mismo ancho en todos. Cabecera con nombre, estado (chip de `tone.ts`) y la cifra clave (1.5rem, tabular). Cuerpo en un orden fijo: resumen (cifras sobre `--secondary`) → la acción del momento a todo el ancho → historial → detalles → editar, pausar y eliminar tras un divisor. Los títulos de sección son `label` (0.875rem, 500), sin mayúsculas.
+`DetailSheet`: on the right on desktop and at the bottom with a handle on phones, same width everywhere. Header with name, status (`tone.ts` chip) and the key figure (1.5rem, tabular). Body in a fixed order: summary (figures on `--secondary`) → the current action at full width → history → details → edit, pause and delete after a divider. Section titles are `label` (0.875rem, 500), without uppercase.
 
-### Recorrido de funciones (landing)
+### Feature tour (landing)
 
-Una lista vertical de pestañas a la izquierda y un clip grande a la derecha, en vez de una grilla de tarjetas iguales. La pestaña activa se vuelve tarjeta (superficie, 24 px, sombra de tarjeta) y despliega su descripción; las inactivas son solo texto atenuado. Navegable con flechas, Inicio y Fin.
+A vertical list of tabs on the left and a large clip on the right, instead of a grid of identical cards. The active tab becomes a card (surface, 24 px, card shadow) and unfolds its description; inactive ones are just muted text. Navigable with arrow keys, Home and End.
 
-### Marco de video (landing)
+### Video frame (landing)
 
-El video demo y los clips viven en un marco de 16:9 con radio de 24 px que es claro en los dos temas, porque los videos traen su propio escritorio claro. Los botones del reproductor son círculos blancos translúcidos con desenfoque. Nunca hay autoplay en el demo (`preload="none"`); los clips se reproducen en silencio solo en pantalla y se quedan en el póster con reduced motion o ahorro de datos. Los videos están en `public/videos/`, renderizados con Hyperframes.
+The demo video and the clips live in a 16:9 frame with a 24 px radius that is light in both themes, because the videos bring their own light desktop. Player buttons are translucent white circles with blur. The demo never autoplays (`preload="none"`); clips play muted only while on screen and stay on the poster with reduced motion or data saver. The videos are in `public/videos/`, rendered with Hyperframes.
 
 ### Score (landing)
 
-Dos ideas y nada más. A la izquierda, la cifra: un score de ejemplo en 6 rem, tabular, "/ 100" atenuado y su banda en chip de `tone.ts` junto a "Datos de ejemplo", sin tarjeta. A la derecha, de qué está hecha: una barra pill de 12 px que suma 100, partida en siete tramos de `--income` (más intenso cuanto más pesa, del 100 al 50 %) que se descubre con el scroll, y debajo los siete factores en dos columnas, cada uno con su punto del mismo tono y su peso. Sin descripciones de factores ni rangos de bandas: ese detalle vive en el dashboard, junto al score real.
+Two ideas and nothing more. On the left, the figure: a sample score at 6 rem, tabular, a muted "/ 100" and its band in a `tone.ts` chip next to "Datos de ejemplo", without a card. On the right, what it's made of: a 12 px pill bar that adds up to 100, split into seven segments of `--income` (more intense the more it weighs, from 100 to 50 %) revealed on scroll, and below it the seven factors in two columns, each with its dot in the same shade and its weight. No factor descriptions or band ranges: that detail lives in the dashboard, next to the real score.
 
-### Espacios (landing)
+### Workspaces (landing)
 
-Personal y Empresa lado a lado, cada uno con un punto de su color real y, debajo, una réplica estática de su aside (grupos e íconos reales, "Resumen" activo en su color al 14 %). Sin checks ni chips.
+Personal and Empresa side by side, each with a dot in its real color and, below, a static replica of its aside (real groups and icons, "Resumen" active in its color at 14 %). No checks or chips.
 
 ### Hero (landing)
 
-Toda la primera pantalla (`100svh`, mínimo 38 rem), desde y = 0 y detrás del header. Es la única foto oscura de la landing: el resto sigue en claro. De abajo arriba: el póster (primer fotograma, es el LCP y lo único que se ve con reduced motion, ahorro de datos o sin JS), el video de ambiente de 15 s en loop (stock libre en color natural, sin lavado, tinte ni viñeta; sin texto, logo ni caras; recorte vertical en móvil), que entra asentándose de 1.06 a 1 en 2,4 s, y la sombra `hero-shade`: solo oscuro, nunca blanco (una banda corta arriba para el header y un degradado verde casi negro que sube desde abajo hasta un poco más de la mitad). Encima, el texto en blanco apoyado abajo a la izquierda: el slogan hasta 4,5 rem con tracking −0.035em e interlineado 0.95, con su segunda parte en emerald-300 (`hero-accent`); la bajada en 1.25 rem; "Crear cuenta" en blanco con texto tinta y "Ver la demo" con borde blanco; las promesas sobre una línea blanca translúcida. La clase `.on-media` cambia los tokens (texto, primario, borde, hover, foco) dentro de la sección, y el header la toma mientras está sobre el video (CSS con `:has`, así ya sale bien en el HTML). Nada en el hero depende de JS para su tamaño.
+The whole first screen (`100svh`, minimum 38 rem), from y = 0 and behind the header. It's the landing's only dark photo: the rest stays light. From bottom to top: the poster (first frame; it's the LCP and the only thing visible with reduced motion, data saver or no JS), the 15 s looping ambient video (free stock footage in natural color, without wash, tint or vignette; no text, logo or faces; vertical crop on mobile), which settles in from 1.06 to 1 over 2.4 s, and the `hero-shade`: dark only, never white (a short band at the top for the header and a near-black green gradient rising from the bottom to a little past the middle). On top, the text in white resting at the bottom left: the slogan up to 4.5 rem with −0.035em tracking and 0.95 line height, its second half in emerald-300 (`hero-accent`); the subhead at 1.25 rem; "Crear cuenta" in white with ink text and "Ver la demo" with a white border; the promises over a translucent white line. The `.on-media` class swaps the tokens (text, primary, border, hover, focus) inside the section, and the header takes it while it's over the video (CSS with `:has`, so it's already right in the HTML). Nothing in the hero depends on JS for its size.
 
 ### Footer
 
-Cuatro columnas: marca, Legal, Proyecto y Redes. Las redes llevan su icono de marca (Simple Icons, `currentColor`) de 16 px junto al nombre visible; 44 px por fila en el teléfono.
+Four columns: brand, Legal, Proyecto and Redes. External links (project and social) share one style: muted text, visible focus ring and 44 px per row on phones. Social links carry their 16 px brand icon (Simple Icons, `currentColor`) next to the visible name, and "Invítame un café" (SPEC 59) carries `lucide-react`'s `Coffee` icon.
 
-### Movimiento
+### Motion
 
-- **Landing:** una sola curva, expo.out `cubic-bezier(0.16, 1, 0.3, 1)`. Revelado al entrar en pantalla: 0.7 s desde 24 px abajo y opacidad 0; listas escalonadas cada 80 ms; una vez por elemento. Los revelados son CSS con un único `IntersectionObserver` (`data-reveal`, `data-pending`); lo visible al cargar nunca se oculta. Motion (`LazyMotion` estricto, `MotionConfig reducedMotion="user"`) queda solo para el reproductor y el recorrido de funciones. El video del hero es ambiente, no animación de la interfaz: se pausa fuera de pantalla. Con reduced motion o sin JS, todo aparece en su estado final y el hero queda en el póster.
-- **Dashboard:** hover de 150 ms, overlays con las transiciones cortas de `ui/` y gráficas en 400 ms; nada con `prefers-reduced-motion: reduce`.
+- **Landing:** a single curve, expo.out `cubic-bezier(0.16, 1, 0.3, 1)`. Reveal on entering the screen: 0.7 s from 24 px below and opacity 0; lists staggered every 80 ms; once per element. Reveals are CSS with a single `IntersectionObserver` (`data-reveal`, `data-pending`); what's visible on load is never hidden. Motion (strict `LazyMotion`, `MotionConfig reducedMotion="user"`) is kept only for the player and the feature tour. The hero video is ambience, not interface animation: it pauses off screen. With reduced motion or no JS, everything appears in its final state and the hero stays on the poster.
+- **Dashboard:** 150 ms hover, overlays with `ui/`'s short transitions and charts in 400 ms; nothing with `prefers-reduced-motion: reduce`.
 
 ## Do's and Don'ts
 
 ### Do:
 
-- **Do** separar las superficies por tono y por `--surface-shadow`, con radio de 24 px y sin borde.
-- **Do** tomar el primario de la ruta (`data-workspace` + `:has()`), con texto blanco sobre el tono 700 y `--accent-bright` para foco y texto suave en oscuro.
-- **Do** pintar dinero y estados con `--income`, `--expense`, `--balance` y `tone.ts`, en ese orden fijo en las gráficas.
-- **Do** verificar AA (4.5:1 texto, 3:1 gráficos y foco) en claro y oscuro para todo par nuevo.
-- **Do** usar la curva expo.out y los tiempos de `reveal.tsx` en la landing, sin duplicarlos.
-- **Do** llevar `tabular-nums` en toda cifra comparable.
-- **Do** dar a cada control táctil 44 px o más por debajo de 768 px.
+- **Do** separate surfaces by tone and by `--surface-shadow`, with a 24 px radius and no border.
+- **Do** take the primary from the route (`data-workspace` + `:has()`), with white text on the 700 shade and `--accent-bright` for focus and soft text in dark.
+- **Do** paint money and states with `--income`, `--expense`, `--balance` and `tone.ts`, in that fixed order in charts.
+- **Do** verify AA (4.5:1 text, 3:1 graphics and focus) in light and dark for every new pair.
+- **Do** use the expo.out curve and the timings from `reveal.tsx` on the landing, without duplicating them.
+- **Do** put `tabular-nums` on every comparable figure.
+- **Do** give every touch control 44 px or more below 768 px.
 
 ### Don't:
 
-- **Don't** poner eyebrows ni kickers sobre los títulos de sección.
-- **Don't** meter íconos en cuadros o círculos de color como decoración de una función.
-- **Don't** vender funciones con una grilla de tarjetas iguales; en la landing se muestran con el recorrido de pestañas y un clip grande. Las grillas de datos del dashboard (deudas, metas, cuentas) sí son nativas.
-- **Don't** usar degradados radiales, halos ni focos de luz detrás del contenido.
-- **Don't** escribir titulares en fórmula ("No es X, es Y", tríadas de frases cortas).
-- **Don't** usar la paleta cruda de Tailwind para color de interfaz ni pasar colores de espacio por props.
-- **Don't** usar `rounded-xl border`, `border-dashed` ni `variant="outline"` en superficies y barras de herramientas del dashboard.
-- **Don't** reproducir video con sonido ni en automático el demo principal; los clips se detienen fuera de pantalla.
+- **Don't** put eyebrows or kickers over section titles.
+- **Don't** put icons in colored squares or circles as decoration for a feature.
+- **Don't** sell features with a grid of identical cards; on the landing they're shown with the tab tour and a large clip. The dashboard's data grids (debts, goals, accounts) are native.
+- **Don't** use radial gradients, halos or spotlights behind the content.
+- **Don't** write formula headlines ("It's not X, it's Y", triads of short sentences).
+- **Don't** use Tailwind's raw palette for interface color or pass workspace colors through props.
+- **Don't** use `rounded-xl border`, `border-dashed` or `variant="outline"` on dashboard surfaces and toolbars.
+- **Don't** play video with sound, nor autoplay the main demo; clips stop when off screen.

@@ -8,121 +8,124 @@ web
 
 ## Users
 
-- **Principal:** una persona en Colombia que registra a mano sus ingresos y
-  gastos, a diario o al cierre del mes, para entender en qué se le va la plata
-  y si va bien. No es experta en finanzas. Trabaja en `es-CO` y en COP.
-- **Secundario:** el dueño de un negocio pequeño o independiente que usa el
-  espacio Empresa para separar las cuentas del negocio de las personales.
+- **Primary:** a person in Colombia who records their income and expenses by
+  hand, daily or at month end, to understand where their money goes and
+  whether they're doing well. Not a finance expert. Works in `es-CO` and COP.
+- **Secondary:** the owner of a small business or a freelancer who uses the
+  Empresa (Business) workspace to keep the business's money apart from their
+  personal finances.
 
 ## Product Purpose
 
-Tesoro convierte los registros del usuario (ingresos, gastos, deudas, metas,
-cuentas) en un panorama claro: gráficas, un score de salud financiera y
-recomendaciones concretas. Hay éxito cuando el usuario entiende su mes de un
-vistazo y sabe qué hacer después, sin aprender contabilidad.
+Tesoro turns the user's records (income, expenses, debts, goals, accounts)
+into a clear picture: charts, a financial health score and concrete
+recommendations. It succeeds when the user understands their month at a
+glance and knows what to do next, without learning accounting.
 
 ## Positioning
 
-- No conecta bancos y no obliga a armar las finanzas desde cero. Parte de lo
-  que el usuario registra o importa (Excel/CSV).
-- El score y las recomendaciones salen de los movimientos propios del usuario,
-  no de consejos genéricos.
-- Código abierto (MIT) y privado por defecto: cada usuario solo ve sus datos.
-- **Se conecta con tu agente de IA (SPEC 34).** Tesoro no tiene IA propia:
-  expone un servidor MCP para que el agente que el usuario ya usa (Claude,
-  ChatGPT, Claude Code, Cursor u otro) lea y registre sus datos, con su login
-  y bajo su control. Los textos hablan de "conectar tu agente", nunca de una
-  IA de Tesoro que analiza, decide o recomienda por su cuenta.
-- **Abierto (sin decidir):** una capa de IA propia sobre esos registros. Aún
-  no hay alcance, proveedor ni fecha. Ninguna UI ni texto debe prometerla
-  todavía.
+- It doesn't connect to banks and doesn't make you build your finances from
+  scratch. It starts from what the user records or imports (Excel/CSV).
+- The score and recommendations come from the user's own movements, not from
+  generic advice.
+- Open source (MIT) and private by default: each user only sees their own
+  data.
+- **It connects with your AI agent (SPEC 34).** Tesoro has no AI of its own:
+  it exposes an MCP server so the agent the user already uses (Claude,
+  ChatGPT, Claude Code, Cursor or another) can read and record their data,
+  with their login and under their control. Copy talks about "connecting
+  your agent", never about a Tesoro AI that analyzes, decides or recommends
+  on its own.
+- **Open (undecided):** an AI layer of our own on top of those records. There
+  is no scope, provider or date yet. No UI or copy should promise it.
 
 ## Operating Context
 
-- Dos espacios por cuenta, con selector arriba del aside:
-  - **Personal**, por defecto: resumen, movimientos, cuentas, presupuestos,
-    metas, deudas, reportes y recomendaciones;
-  - **Empresa**, opcional: flujo de caja, ventas, costos, reportes y
-    recomendaciones.
-- La tarea más frecuente es registrar un movimiento. Le siguen revisar el
-  resumen del mes, abonar a una meta o pagar una deuda, e importar un
-  extracto.
-- Uso principal en escritorio. En móvil la UI no debe romperse (el layout
-  móvil es un spec aparte).
+- Two workspaces per account, with a switcher at the top of the aside:
+  - **Personal**, the default: summary, movements, accounts, budgets, goals,
+    debts, reports and recommendations;
+  - **Empresa** (Business), optional: cash flow, sales, costs, reports and
+    recommendations.
+- The most frequent task is recording a movement. Next come checking the
+  month's summary, contributing to a goal or paying a debt, and importing a
+  statement.
+- Mostly used on desktop. On mobile the UI must not break (the mobile layout
+  is a separate spec).
+- The interface is in Spanish (`es-CO`); the repository and its
+  documentation are in English (SPEC 59). Other UI languages will come with
+  i18n.
 
 ## Capabilities and Constraints
 
-- Next.js (App Router) + React + TypeScript, shadcn con primitivas de
-  Base UI en `src/components/ui/` (SPEC 51 a SPEC 53), Tailwind 4,
-  Recharts, Supabase
-  con RLS. Detalle en `CLAUDE.md` y
-  `docs/product.md`.
-- Marca, rutas, navegación y textos de marca viven en `src/config/site.ts`
-  (`SITE`). No se duplican en componentes.
-- Montos en COP por defecto y fechas en `es-CO`. Zona horaria
+- Next.js (App Router) + React + TypeScript, shadcn with Base UI primitives
+  in `src/components/ui/` (SPEC 51 to SPEC 53), Tailwind 4, Recharts,
+  Supabase with RLS. Details in `CLAUDE.md` and `docs/product.md`.
+- Brand, routes, navigation and brand copy live in `src/config/site.ts`
+  (`SITE`). They're not duplicated in components.
+- Amounts in COP by default and dates in `es-CO`. Time zone
   `America/Bogota`.
-- Score de 0 a 100 con factores y pesos definidos en `docs/product.md`
-  ("Factores y pesos").
+- Score from 0 to 100 with factors and weights defined in `docs/product.md`
+  ("Factors and weights").
 
 ## Brand Commitments
 
-- Nombre "Tesoro". Slogan: "Tus finanzas, claras desde el primer registro."
-- Isotipo: monograma T geométrico (SPEC 50). El asta son dos barras que
-  suben, como una gráfica; la alta sostiene el travesaño. Va sin cuadro ni
-  fondo, a un solo color: en tinta (el color del texto) en la UI y en el
-  emerald de marca (`#059669`) en favicon, íconos de app, logo y OG
-  (`assets/brand/mark.svg` y `mark-color.svg`). Wordmark "Tesoro" en paths.
-  Color de marca de la UI `--brand` (emerald-500, sin cambios en SPEC 51).
-- Voz: cercana, en tuteo, frases cortas, verbos de acción y sin jerga
-  financiera sin explicar. Tranquila con las cifras, nunca alarmista.
-- Restricciones visuales fijadas por SPEC 14 y SPEC 51 (se registran aquí,
-  el detalle vive en DESIGN.md / `docs/ui.md`):
-  - shadcn (Base UI, estilo Maia personalizado) con los tokens de
-    `src/styles/globals.css`; dirección "Señalética": cada pantalla es una
-    estación con la letra de su atajo y el espacio activo es la línea
-    encendida del aside;
-  - en el dashboard, oscuro por defecto sobre una base casi negra, con
-    claro disponible; las páginas públicas (landing, legales) siempre en
-    claro sobre blanco (SPEC 40), salvo la foto oscura del video del hero,
-    con el texto en blanco;
-  - un solo acento por espacio: neutro fuera de los espacios, emerald en
-    Personal y naranja en Empresa, aplicado por ruta y nunca por props;
-  - simplicidad y densidad media, tarjetas sin borde y campos con relleno;
-  - dinero por significado y apto para daltonismo rojo-verde: ingreso
-    turquesa, gasto coral y balance en tinta, siempre con signo e ícono;
-  - tipografía Atkinson Hyperlegible Next (OFL), hecha para baja visión,
-    con cifras tabulares; también en los PDF exportados.
+- Name "Tesoro". Slogan: "Tus finanzas, claras desde el primer registro."
+  ("Your finances, clear from the first record.")
+- Mark: geometric T monogram (SPEC 50). The stem is two rising bars, like a
+  chart; the taller one holds the crossbar. No box or background, single
+  color: in ink (the text color) in the UI and in brand emerald (`#059669`)
+  in the favicon, app icons, logo and OG (`assets/brand/mark.svg` and
+  `mark-color.svg`). "Tesoro" wordmark as paths. UI brand color `--brand`
+  (emerald-500, unchanged in SPEC 51).
+- Voice (Spanish copy): warm, using "tú", short sentences, action verbs and
+  no unexplained financial jargon. Calm about numbers, never alarmist.
+- Visual constraints set by SPEC 14 and SPEC 51 (recorded here; the details
+  live in DESIGN.md / `docs/ui.md`):
+  - shadcn (Base UI, customized Maia style) with the tokens in
+    `src/styles/globals.css`; "Signage" direction ("Señalética"): each
+    screen is a station with its shortcut letter and the active workspace
+    is the lit line of the aside;
+  - in the dashboard, dark by default on a near-black base, with light
+    available; public pages (landing, legal) always light on white
+    (SPEC 40), except the dark photo of the hero video, with white text;
+  - a single accent per workspace: neutral outside the workspaces, emerald
+    in Personal and orange in Empresa, applied by route and never by props;
+  - simplicity and medium density, borderless cards and filled fields;
+  - money by meaning and safe for red-green color blindness: income
+    turquoise, expense coral and balance in ink, always with sign and icon;
+  - Atkinson Hyperlegible Next typeface (OFL), made for low vision, with
+    tabular figures; also in the exported PDFs.
 
 ## Evidence on Hand
 
-- Especificación de producto: `docs/product.md`. Specs por módulo en
-  `specs/`.
-- Videos de la landing (SPEC 24) en `public/videos/`: la app real grabada
-  con un usuario demo y datos de ejemplo, en un escritorio estilo macOS propio
-  (sin marcas de Apple), renderizados con Hyperframes. Un video principal de
-  ~94 s y 5 clips de funciones, todos con la nota "Datos de ejemplo".
-- Ejemplo del score con datos ficticios que lo dicen (`score-visual.tsx`).
-- Video de ambiente del hero (SPEC 40): tomas de stock con licencia libre
-  (Pexels), sin caras ni marcas, en color natural. No muestra la app; sus
-  créditos están en `docs/media-credits.md`.
-- No hay testimonios, clientes, métricas de uso ni prensa. No se inventan.
+- Product specification: `docs/product.md`. Per-module specs in `specs/`.
+- Landing videos (SPEC 24) in `public/videos/`: the real app recorded with a
+  demo user and sample data, on a macOS-style desktop of our own (no Apple
+  marks), rendered with Hyperframes. One ~94 s main video and 5 feature
+  clips, all with the "Datos de ejemplo" (sample data) note.
+- A score example with fictitious data that says so (`score-visual.tsx`).
+- Hero ambient video (SPEC 40): freely licensed stock footage (Pexels), no
+  faces or brands, in natural color. It doesn't show the app; its credits are
+  in `docs/media-credits.md`.
+- There are no testimonials, customers, usage metrics or press. None are
+  made up.
 
 ## Product Principles
 
-1. **Parte de tus registros.** Nada exige configuración previa ni conexión
-   bancaria. Toda cifra sale de lo que el usuario registró.
-2. **Claridad antes que cantidad.** Pocas métricas, bien explicadas, con ayuda
-   en contexto donde haya un concepto (score, utilización, tasa de ahorro).
-3. **Registrar es lo primero.** La acción de registrar un movimiento está a un
-   clic desde cualquier pantalla del espacio.
-4. **Privacidad por defecto.** Sin analítica de terceros, sin cookies de
-   terceros, datos aislados por usuario y por espacio.
+1. **Starts from your records.** Nothing requires prior setup or a bank
+   connection. Every figure comes from what the user recorded.
+2. **Clarity over quantity.** Few metrics, well explained, with contextual
+   help wherever there's a concept (score, utilization, savings rate).
+3. **Recording comes first.** Recording a movement is one click away from any
+   screen in the workspace.
+4. **Private by default.** No third-party analytics, no third-party cookies,
+   data isolated per user and per workspace.
 
 ## Accessibility & Inclusion
 
-WCAG AA en claro y oscuro: 4.5:1 en texto, 3:1 en marcas gráficas y foco.
-Toda animación respeta `prefers-reduced-motion`. Desde SPEC 51, además:
-áreas táctiles de 44 × 44 px en todo tamaño, foco siempre visible, enlace
-"Saltar al contenido", montos leídos completos ("menos 120.000 pesos") o
-"Monto oculto", errores anunciados al momento y atajos de una tecla que se
-pueden apagar.
+WCAG AA in light and dark: 4.5:1 for text, 3:1 for graphic marks and focus.
+Every animation respects `prefers-reduced-motion`. Since SPEC 51, also: 44 ×
+44 px touch targets at every size, always-visible focus, a "Saltar al
+contenido" (skip to content) link, amounts read in full ("menos 120.000
+pesos") or "Monto oculto" (hidden amount), errors announced right away and
+single-key shortcuts that can be turned off.

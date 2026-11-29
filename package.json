@@ -52,6 +52,8 @@
     "prettier:check": "prettier . --check",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
     "brand:assets": "node scripts/generate-brand-assets.mjs"
   },
   "dependencies": {
@@ -86,6 +88,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
     "@tailwindcss/turbopack": "4.3.5",
     "@trivago/prettier-plugin-sort-imports": "6.0.2",
     "@types/html-to-pdfmake": "2.4.5",

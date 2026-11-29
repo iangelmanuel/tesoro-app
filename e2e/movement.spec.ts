@@ -16,6 +16,9 @@ test("an expense and an income show up in Movements and in the summary", async (
     account,
     category: "Salario e2e"
   })
+  // The dialog's account list comes from the server: reloading waits for the
+  // revalidation instead of racing it, so "Cuenta e2e" is picked, not created
+  await page.reload()
   await recordMovement(page, testInfo, {
     tab: "Salida",
     amount: "45000",

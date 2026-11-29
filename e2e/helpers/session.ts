@@ -27,15 +27,13 @@ export async function quietDashboard(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem("tesoro:quick-sheet:auto-open:v1", "false")
   })
-  // Escape instead of a click on "Cerrar tutorial": the popover animates in
-  // (never "stable" for a click) and driver.js closes on Escape
-  // (`allowKeyboardControl`)
-  await page.addLocatorHandler(
-    page.getByRole("button", { name: "Cerrar tutorial" }),
-    async () => {
-      await page.keyboard.press("Escape")
-    }
-  )
+  // A dispatched click on "Cerrar tutorial": the popover animates in (never
+  // "stable" for a real click), and Escape doesn't reach driver.js when the
+  // tour opens over a dialog that has the focus
+  const closeTour = page.getByRole("button", { name: "Cerrar tutorial" })
+  await page.addLocatorHandler(closeTour, async () => {
+    await closeTour.dispatchEvent("click")
+  })
 }
 
 /** Signs up a new user with email and password; lands on Personal. */
@@ -49,7 +47,9 @@ export async function signUp(page: Page, email = uniqueEmail()) {
     .getByRole("textbox", { name: "Contraseña", exact: true })
     .fill(TEST_PASSWORD)
   await page.getByRole("button", { name: "Crear cuenta" }).click()
-  await expect(page).toHaveURL(/\/dashboard\/personal$/)
+  // Sign-up creates the user, its Personal workspace and the session, then
+  // goes through /dashboard: slower than the default 5 s on a cold server
+  await expect(page).toHaveURL(/\/dashboard\/personal$/, { timeout: 15_000 })
   return email
 }
 

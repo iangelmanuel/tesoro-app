@@ -44,13 +44,17 @@ async function pickOrCreate(
   name: string
 ) {
   await page.getByRole("combobox", { name: new RegExp(`^${field}`) }).click()
+  // The "+ Crear …" option is always there: once it shows, the list is open
+  // and an existing option would show too
+  const create = page.getByRole("option", { name: new RegExp(createLabel) })
+  await expect(create).toBeVisible()
   const existing = page.getByRole("option", { name, exact: true })
   if (await existing.isVisible()) {
     await existing.click()
     return
   }
 
-  await page.getByRole("option", { name: new RegExp(createLabel) }).click()
+  await create.click()
   const createDialog = page.getByRole("dialog", { name: createTitle })
   await createDialog
     .getByRole("textbox", { name: "Nombre", exact: true })

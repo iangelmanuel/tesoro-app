@@ -7,8 +7,17 @@ import { type Page, test as base, expect } from "@playwright/test"
  */
 const ENVIRONMENT_NOISE = [/\/_vercel\//]
 
+/**
+ * Error monitoring only runs in Vercel's production (SPEC 60): here no
+ * request may go to its tunnel or to Sentry.
+ */
+const ERROR_MONITORING = /\/monitoring(?:[/?]|$)|sentry\.io/
+
 type PageProblems = {
-  /** Console errors and CSP violations seen so far on the page. */
+  /**
+   * Console errors, CSP violations and error monitoring requests seen so far
+   * on the page.
+   */
   problems: string[]
 }
 
@@ -18,8 +27,16 @@ function isNoise(text: string, url: string) {
   )
 }
 
-/** Collects console errors, uncaught errors and CSP violations of a page. */
+/**
+ * Collects console errors, uncaught errors, CSP violations and error
+ * monitoring requests of a page.
+ */
 async function watchPage(page: Page, problems: string[]) {
+  page.on("request", (request) => {
+    if (ERROR_MONITORING.test(request.url())) {
+      problems.push(`monitoring: ${request.method()} ${request.url()}`)
+    }
+  })
   page.on("console", (message) => {
     if (message.type() !== "error") {
       return

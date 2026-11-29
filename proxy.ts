@@ -16,13 +16,13 @@ function isDashboardRoute(pathname: string) {
   )
 }
 
-// Rutas que exigen sesión y una cuenta sin marca de borrado: el dashboard y
-// el consentimiento OAuth de agentes MCP (SPEC 34)
+// Routes that require a session and an account not marked for deletion: the
+// dashboard and the OAuth consent of MCP agents (SPEC 34)
 function isProtectedRoute(pathname: string) {
   return isDashboardRoute(pathname) || pathname === SITE.routes.oauthConsent
 }
 
-// Redirige conservando las cookies que dejó el refresco de sesión
+// Redirects keeping the cookies the session refresh left
 function redirectTo(url: URL, response: NextResponse) {
   const redirect = NextResponse.redirect(url)
   response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
@@ -33,7 +33,7 @@ export async function proxy(request: NextRequest) {
   const { response, claims } = await updateSession(request)
   const { pathname, search } = request.nextUrl
 
-  // Un token de agente MCP solo vale en /api/mcp (fuera de este matcher)
+  // An MCP agent token is only valid on /api/mcp (outside this matcher)
   if (isAgentSession(claims)) {
     return agentSessionRejected()
   }
@@ -44,9 +44,9 @@ export async function proxy(request: NextRequest) {
     return redirectTo(url, response)
   }
 
-  // Periodo de gracia del borrado: la marca llega en el app_metadata del JWT,
-  // sin otra consulta. Pedir el borrado cierra la sesión y cancelarlo la
-  // refresca, así el siguiente JWT ya trae (o pierde) la marca
+  // Deletion grace period: the mark arrives in the JWT's app_metadata,
+  // without another query. Requesting the deletion closes the session and
+  // canceling it refreshes it, so the next JWT carries (or loses) the mark
   const isMarked =
     claims !== null && deletionRequestedAt(claims.app_metadata) !== null
 
@@ -75,9 +75,10 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Todo menos estáticos, optimización de imágenes, metadata e imágenes.
-    // Tampoco el MCP (api/mcp) ni el descubrimiento OAuth (.well-known): no
-    // usan cookies, se autentican con Bearer (SPEC 34)
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|api/mcp(?:/|$)|\\.well-known/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico)$).*)"
+    // Everything but static files, image optimization, metadata and images.
+    // Not the MCP (api/mcp) or the OAuth discovery (.well-known) either: they
+    // don't use cookies, they authenticate with a Bearer (SPEC 34). Nor
+    // Sentry's tunnel (monitoring): error events, without a session (SPEC 60)
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|api/mcp(?:/|$)|monitoring(?:/|$)|\\.well-known/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico)$).*)"
   ]
 }

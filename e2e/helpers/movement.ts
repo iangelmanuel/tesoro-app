@@ -27,7 +27,9 @@ export async function openMovementDialog(page: Page, testInfo: TestInfo) {
       .getByRole("button", { name: "Registrar movimiento" })
       .click()
   }
-  const dialog = page.getByRole("dialog")
+  // By name: a combobox popup is a dialog too, and stays mounted while it
+  // animates closed (mobile)
+  const dialog = page.getByRole("dialog", { name: "Nuevo movimiento" })
   await expect(dialog).toBeVisible()
   return dialog
 }

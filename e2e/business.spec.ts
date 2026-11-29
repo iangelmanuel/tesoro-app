@@ -16,7 +16,7 @@ test("the Empresa empty state creates a business and switches the aside", async 
   await expect(page.getByText("Aún no tienes una empresa")).toBeVisible()
   await page.getByRole("button", { name: "Crear empresa" }).click()
 
-  const dialog = page.getByRole("dialog")
+  const dialog = page.getByRole("dialog", { name: "Crear empresa" })
   await dialog
     .getByRole("textbox", { name: "Nombre", exact: true })
     .fill("Empresa e2e")

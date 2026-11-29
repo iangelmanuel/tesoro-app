@@ -23,6 +23,8 @@ First stable release. Tesoro covers the _Personal_ and _Business_ workspaces end
 - **README rewrite**: centered header with the demo video (poster linked to the live demo as a fallback), CI and version badges, links to the app and docs, a documentation table, an updated structure tree and roadmap, and support and recognition sections.
 - **CI actions bumped to Node 24 runtimes**, still pinned by commit SHA: `actions/checkout` v7.0.1, `pnpm/action-setup` v6.1.1 and `actions/setup-node` v7.1.0.
 - Public footer links (project and social) share one style with a visible focus ring and a 44 px touch target on mobile.
+- **The repository is now in English.** README, CONTRIBUTING, SECURITY, `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md`, all of `docs/` and the GitHub issue and PR templates are translated; the app's interface stays in Spanish (`es-CO`) until i18n. `CLAUDE.md` and `CONTRIBUTING.md` carry the new language rule: docs, new specs, commits, PRs and code comments in English, UI text in Spanish.
+- `docs/` files renamed to English: `architecture.md`, `installation.md`, `media-credits.md`, `performance.md`, `product.md` and `security.md` (`mcp.md` and `ui.md` keep their names). Links and anchors across the repo were updated.
 
 ### Fixed
 

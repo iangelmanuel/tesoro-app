@@ -1,7 +1,8 @@
 /**
- * Textos de ayuda en contexto (ícono (i) de HelpHint). Una o dos frases en
- * tuteo, sin jerga: qué es y cuándo está bien. Se reusan en todas las
- * pantallas; si cambia una definición en docs/product.md, se cambia aquí
+ * Contextual help texts (HelpHint's (i) icon), in Spanish like the UI. One or
+ * two sentences in the "tú" form, without jargon: what it is and when it's
+ * good. They're reused across screens; if a definition changes in
+ * docs/product.md, it changes here too
  */
 export const HELP = {
   score:

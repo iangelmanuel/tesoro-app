@@ -30,7 +30,7 @@ const CHART_CONFIG = {
   score: { label: "Score", color: "var(--chart-1)" }
 } satisfies ChartConfig
 
-// Límites de las bandas (docs/product.md): Regular, Bueno y Excelente
+// Band limits (docs/product.md): Regular, Bueno and Excelente
 const BAND_TICKS = [0, 40, 60, 80, 100]
 
 export interface ScoreHistoryPoint {

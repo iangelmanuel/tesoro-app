@@ -107,7 +107,7 @@ El dueño la ejecuta tras el merge (el agente no hace commits ni push). El spec 
 Ampliación pedida por el dueño durante la implementación. Tesoro pasa a ser un repo en inglés: la documentación, las guías para agentes y los datos del proyecto van en inglés. Lo que ve el usuario en la app (UI, páginas legales, textos de `SITE`, `help.ts`, etc.) sigue en español (`es-CO`) hasta que llegue i18n en un spec propio.
 
 - **Se traducen a inglés**, sin cambiar el contenido técnico (rutas, comandos, nombres de código, tablas y cifras se conservan):
-  - `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `ROADMAP.md`.
+  - `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `ROADMAP.md` (git-ignorado: se traduce en local y no llega al repo; `docs/product.md` deja de enlazarlo).
   - `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md` (`AGENTS.md` ya está en inglés).
   - Todo `docs/`.
   - Plantillas de `.github/`: `PULL_REQUEST_TEMPLATE.md` e `ISSUE_TEMPLATE/*`.

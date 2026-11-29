@@ -3004,9 +3004,9 @@ user guide is at `/mcp`; the technical one, in [`docs/mcp.md`](mcp.md).
 ## Specs
 
 Tesoro was first planned in 13 specs (`specs/`), each building on the
-previous ones. Each one's detail (goal, scope, model and open questions) is in
-[`ROADMAP.md`](../ROADMAP.md). The specs that followed (14 onward) refine
-and extend them.
+previous ones. Each one's detail (goal, scope, model and decisions) is in its
+file in `specs/`; the original planning roadmap is kept locally, outside the
+repo. The specs that followed (14 onward) refine and extend them.
 
 1. Authentication and dashboard layout ✅
 2. Personal movements and categories

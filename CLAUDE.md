@@ -427,7 +427,7 @@ file. Queries and services carry `import "server-only"`.
 - Commits: Conventional Commits (`feat(scope): ...`).
 - **Language** (SPEC 59):
   - **English**: repo documentation (`README.md`, `CONTRIBUTING.md`,
-    `SECURITY.md`, `ROADMAP.md`, `PRODUCT.md`, `DESIGN.md`, `docs/`), this
+    `SECURITY.md`, `ROADMAP.md` (local, git-ignored), `PRODUCT.md`, `DESIGN.md`, `docs/`), this
     file, new specs (SPEC 61 onward), `CHANGELOG.md`, commits, PRs, issues
     and code comments.
   - **Spanish** (locale `es-CO`, default currency COP): the UI and every

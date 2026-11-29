@@ -1,27 +1,27 @@
-## Qué cambia
+## What changes
 
-<!-- Resumen breve de los cambios y su motivación. -->
+<!-- Short summary of the changes and their motivation. -->
 
 Closes #
 
-## Tipo de cambio
+## Type of change
 
-- [ ] `feat` — nueva funcionalidad
-- [ ] `fix` — corrección de bug
-- [ ] `docs` — documentación
+- [ ] `feat` — new feature
+- [ ] `fix` — bug fix
+- [ ] `docs` — documentation
 - [ ] `refactor` / `perf` / `style`
-- [ ] `chore` — dependencias, configuración, CI
+- [ ] `chore` — dependencies, configuration, CI
 
 ## Checklist
 
-- [ ] `pnpm check`, `pnpm eslint` y `pnpm prettier:check` pasan
-- [ ] `pnpm build` termina correctamente
-- [ ] Probado en modo claro y oscuro, y en móvil
-- [ ] Probado en _Personal_ y _Empresa_ (si aplica)
-- [ ] Migraciones y políticas RLS incluidas (si se tocó la base de datos)
-- [ ] Sin secretos ni datos reales en el código
-- [ ] `CHANGELOG.md` y documentación actualizados (si aplica)
+- [ ] `pnpm check`, `pnpm eslint` and `pnpm prettier:check` pass
+- [ ] `pnpm build` finishes successfully
+- [ ] Tested in light and dark mode, and on mobile
+- [ ] Tested in _Personal_ and _Business_ (if applicable)
+- [ ] Migrations and RLS policies included (if the database changed)
+- [ ] No secrets or real data in the code
+- [ ] `CHANGELOG.md` and documentation updated (if applicable)
 
-## Capturas
+## Screenshots
 
-<!-- Si hay cambios visuales. -->
+<!-- If there are visual changes. -->

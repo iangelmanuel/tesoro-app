@@ -4,8 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Espera una semana antes de proponer una versión recién publicada: un
-    # paquete comprometido suele detectarse y retirarse en ese plazo
+    # Wait a week before proposing a freshly published version: a
+    # compromised package is usually caught and pulled within that window
     cooldown:
       default-days: 7
     open-pull-requests-limit: 10

@@ -2,7 +2,7 @@
 
 Cómo dejar Tesoro corriendo con tu propio proyecto de Supabase: variables de
 entorno, base de datos, autenticación y proveedores OAuth. El arranque rápido
-(`git clone` → `pnpm dev`) está en el [README](../README.md#empezar); la
+(`git clone` → `pnpm dev`) está en el [README](../README.md#getting-started); la
 organización del código, en [`architecture.md`](architecture.md).
 
 ## Variables de entorno

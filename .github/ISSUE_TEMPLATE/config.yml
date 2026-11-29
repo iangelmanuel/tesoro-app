@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Reportar una vulnerabilidad
+  - name: Report a vulnerability
     url: https://github.com/iangelmanuel/tesoro-app/security/advisories/new
-    about: Reporta problemas de seguridad de forma privada.
-  - name: Preguntas e ideas
+    about: Report security problems privately.
+  - name: Questions and ideas
     url: https://github.com/iangelmanuel/tesoro-app/discussions
-    about: Para dudas generales usa GitHub Discussions.
+    about: For general questions use GitHub Discussions.

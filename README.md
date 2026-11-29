@@ -2,200 +2,204 @@
 
 # Tesoro
 
-### Finanzas personales y empresariales claras, a partir de tus propios registros
+### Clear personal and business finances, built from your own records
 
-<!-- Video demo: pegar aquí, sola en su línea, la URL https://github.com/user-attachments/assets/<id> de public/videos/demo.mp4 (SPEC 59) -->
+<!-- Demo video: paste here, alone on its line, the https://github.com/user-attachments/assets/<id> URL of public/videos/demo.mp4 (SPEC 59) -->
 
-[<img src="public/videos/demo-poster.webp" alt="Demo de Tesoro: el resumen del espacio Personal con las entradas, salidas y balance del mes y la gráfica de entradas contra salidas de los últimos seis meses" width="880">](https://tesoro-app-eosin.vercel.app/#demo)
+[<img src="public/videos/demo-poster.webp" alt="Tesoro demo: the Personal workspace summary with the month's money in, money out and balance, and a chart of money in versus money out over the last six months" width="880">](https://tesoro-app-eosin.vercel.app/#demo)
 
 [![CI](https://github.com/iangelmanuel/tesoro-app/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/iangelmanuel/tesoro-app/actions/workflows/ci.yml)
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-1.0.0-10B981)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.0-10B981)](CHANGELOG.md)
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38B2AC?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com/)
-[![Licencia MIT](https://img.shields.io/badge/c%C3%B3digo-MIT-000000)](LICENSE)
+[![MIT License](https://img.shields.io/badge/code-MIT-000000)](LICENSE)
 
-[**Ver la app**](https://tesoro-app-eosin.vercel.app) &nbsp;•&nbsp;
-[**Documentación**](docs/architecture.md) &nbsp;•&nbsp;
-[**Instalación**](docs/installation.md) &nbsp;•&nbsp;
+[**Open the app**](https://tesoro-app-eosin.vercel.app) &nbsp;•&nbsp;
+[**Documentation**](docs/architecture.md) &nbsp;•&nbsp;
+[**Installation**](docs/installation.md) &nbsp;•&nbsp;
 [**Changelog**](CHANGELOG.md) &nbsp;•&nbsp;
-[**Contribuir**](CONTRIBUTING.md)
+[**Contributing**](CONTRIBUTING.md)
 
 </div>
 
 ---
 
-## Qué es
+## What it is
 
-Tesoro es un gestor y recomendador de finanzas personales y empresariales, de
-código abierto. No te pide conectar tu banco: parte de los registros que tú le
-das (ingresos, gastos, deudas, metas) y los convierte en un panorama claro.
+Tesoro is an open-source personal and business finance manager and
+recommender. It doesn't ask you to connect your bank: it starts from the
+records you give it (income, expenses, debts, goals) and turns them into a
+clear picture.
 
-- **Gráficas claras**: ingresos, gastos, categorías y tendencias de un vistazo.
-- **Recomendaciones**: sugerencias concretas a partir de tus propios
-  movimientos, no consejos genéricos.
-- **Score financiero**: un puntaje que resume la salud de tus finanzas y cómo
-  evoluciona mes a mes.
-- **Dos espacios, una cuenta**: _Personal_ (por defecto) y _Empresa_, con su
-  propio flujo de caja, ventas y costos.
-- **Importar y exportar**: trae tus movimientos desde Excel o CSV y llévate
-  tus reportes en Excel, CSV o PDF.
-- **Servidor MCP**: conecta tu agente de IA para consultar y registrar
-  movimientos con tu permiso, todo reversible.
+- **Clear charts**: income, expenses, categories and trends at a glance.
+- **Recommendations**: concrete suggestions based on your own movements, not
+  generic advice.
+- **Financial score**: a score that sums up the health of your finances and
+  how it changes month to month.
+- **Two workspaces, one account**: _Personal_ (default) and _Business_, with
+  its own cash flow, sales and costs.
+- **Import and export**: bring your movements in from Excel or CSV and take
+  your reports out as Excel, CSV or PDF.
+- **MCP server**: connect your AI agent to read and record movements with your
+  permission, every write reversible.
+
+The app's interface is in Spanish (`es-CO`, COP by default); other languages
+will come with i18n.
 
 ## Stack
 
-Construido con [Next.js](https://nextjs.org/) (App Router, Cache Components y
-`typedRoutes`), [React](https://react.dev/) y
-[TypeScript](https://www.typescriptlang.org/), con estilos en
-[Tailwind CSS](https://tailwindcss.com/) 4. Autenticación y base de datos
-corren sobre [Supabase](https://supabase.com/) (Postgres + Auth), con Row
-Level Security para que cada usuario solo vea sus propios datos. La interfaz
-usa [shadcn/ui](https://ui.shadcn.com/) sobre [Base UI](https://base-ui.com/),
-gráficas con [Recharts](https://recharts.org/) y validación con
+Built with [Next.js](https://nextjs.org/) (App Router, Cache Components and
+`typedRoutes`), [React](https://react.dev/) and
+[TypeScript](https://www.typescriptlang.org/), styled with
+[Tailwind CSS](https://tailwindcss.com/) 4. Authentication and database run on
+[Supabase](https://supabase.com/) (Postgres + Auth), with Row Level Security
+so each user only sees their own data. The interface uses
+[shadcn/ui](https://ui.shadcn.com/) on top of [Base UI](https://base-ui.com/),
+charts with [Recharts](https://recharts.org/) and validation with
 [Zod](https://zod.dev/).
 
-## Empezar
+## Getting started
 
-Requisitos:
+Requirements:
 
 - **Node.js** ≥ 26.13.0
-- **pnpm** 12.18.0 (el repo lo fija vía `packageManager`)
-- Un proyecto de [Supabase](https://supabase.com/dashboard) (gratis)
+- **pnpm** 12.18.0 (pinned by the repo via `packageManager`)
+- A [Supabase](https://supabase.com/dashboard) project (free)
 
 ```bash
 git clone https://github.com/iangelmanuel/tesoro-app.git
 cd tesoro-app
-cp .env.example .env.local   # añade tus claves de Supabase
+cp .env.example .env.local   # add your Supabase keys
 pnpm install
 pnpm dev
 ```
 
-La app queda disponible en `http://localhost:3000`.
+The app runs at `http://localhost:3000`.
 
-| Variable                               | Para qué sirve                                      |
-| -------------------------------------- | --------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`                 | URL pública: canonical, Open Graph, sitemap y OAuth |
-| `NEXT_PUBLIC_SUPABASE_URL`             | URL del proyecto de Supabase                        |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clave publicable de Supabase (protegida por RLS)    |
-| `SUPABASE_AUTH_EXTERNAL_*`             | Credenciales OAuth para el stack local (solo CLI)   |
+| Variable                               | What it's for                                     |
+| -------------------------------------- | ------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                 | Public URL: canonical, Open Graph, sitemap, OAuth |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Supabase project URL                              |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (protected by RLS)       |
+| `SUPABASE_AUTH_EXTERNAL_*`             | OAuth credentials for the local stack (CLI only)  |
 
-| Comando               | Qué hace                                |
-| --------------------- | --------------------------------------- |
-| `pnpm dev`            | Servidor de desarrollo                  |
-| `pnpm build`          | Build de producción                     |
-| `pnpm start`          | Sirve el build de producción localmente |
-| `pnpm check`          | Verificación de tipos (`tsc --noEmit`)  |
-| `pnpm eslint`         | Lint sobre todo el proyecto             |
-| `pnpm eslint:fix`     | Lint con corrección automática          |
-| `pnpm prettier`       | Formatea el código                      |
-| `pnpm prettier:check` | Verifica el formateo sin escribir       |
-| `pnpm test`           | Tests de lógica pura con Vitest         |
-| `pnpm test:watch`     | Vitest en modo watch                    |
+| Command               | What it does                        |
+| --------------------- | ----------------------------------- |
+| `pnpm dev`            | Development server                  |
+| `pnpm build`          | Production build                    |
+| `pnpm start`          | Serves the production build locally |
+| `pnpm check`          | Type checking (`tsc --noEmit`)      |
+| `pnpm eslint`         | Lint the whole project              |
+| `pnpm eslint:fix`     | Lint with automatic fixes           |
+| `pnpm prettier`       | Format the code                     |
+| `pnpm prettier:check` | Check formatting without writing    |
+| `pnpm test`           | Pure-logic tests with Vitest        |
+| `pnpm test:watch`     | Vitest in watch mode                |
 
-Las migraciones, la configuración de Auth en Supabase y los proveedores
-OAuth (Google y GitHub) están en [docs/installation.md](docs/installation.md).
+Migrations, Supabase Auth settings and the OAuth providers (Google and
+GitHub) are in [docs/installation.md](docs/installation.md).
 
-CI (`.github/workflows/ci.yml`) corre `check`, `eslint`, `prettier:check` y
-`test` en paralelo, el job `audit` (dependencias de producción) y luego el
-build, en cada push y PR a `master`.
+CI (`.github/workflows/ci.yml`) runs `check`, `eslint`, `prettier:check` and
+`test` in parallel, the `audit` job (production dependencies) and then the
+build, on every push and PR to `master`.
 
-## Estructura
+## Structure
 
 ```text
-app/                      Rutas (App Router) y archivos de metadata
-├── (auth)/               /sign-in y /sign-up
-├── (public)/             Landing, /legal/* y /mcp
-├── api/                  Exportar, MCP y datos de los accesos rápidos
-├── auth/callback/        Callback de OAuth
-├── dashboard/            Layout con aside, /personal/..., /business/... y cuenta
-├── oauth/consent/        Consentimiento de los agentes de IA
-├── layout.tsx            Metadata global, viewport y JSON-LD
+app/                      Routes (App Router) and metadata files
+├── (auth)/               /sign-in and /sign-up
+├── (public)/             Landing, /legal/* and /mcp
+├── api/                  Export, MCP and quick-actions data
+├── auth/callback/        OAuth callback
+├── dashboard/            Layout with aside, /personal/..., /business/... and account
+├── oauth/consent/        Consent screen for AI agents
+├── layout.tsx            Global metadata, viewport and JSON-LD
 ├── manifest.ts           manifest.webmanifest
 ├── robots.ts             robots.txt
 └── sitemap.ts            sitemap.xml
-proxy.ts                  Refresca la sesión y protege /dashboard/*
+proxy.ts                  Refreshes the session and protects /dashboard/*
 src/
 ├── components/
-│   ├── charts/           Tarjeta, contenedor, tooltip y leyenda de Recharts
-│   ├── dashboard/        Shell y piezas compartidas del dashboard, por rol
-│   ├── forms/            Campos de formulario y FormDialog
-│   ├── site/             Header y pie de las páginas públicas
-│   ├── ui/               Primitivas de shadcn sobre Base UI
+│   ├── charts/           Recharts card, container, tooltip and legend
+│   ├── dashboard/        Dashboard shell and shared pieces, by role
+│   ├── forms/            Form fields and FormDialog
+│   ├── site/             Header and footer of the public pages
+│   ├── ui/               shadcn primitives on Base UI
 │   └── …                 brand/, seo/, theme/
-├── config/site.ts        SITE: marca, autor, rutas, navegación, espacios y SEO
-├── features/             Una carpeta por módulo (transactions, debts, mcp…)
-├── libs/                 SEO, Supabase, fechas, montos y utilidades puras
-├── types/database.ts     Tipos generados de la base de datos
-└── styles/globals.css    Tailwind, tokens del tema y primarios por espacio
-supabase/                 config.toml, migraciones y tests pgTAP (tests/)
-.github/                  CI, Dependabot y plantillas de issues y PR
-docs/                     Documentación de producto, UI y arquitectura
-specs/                    Specs de implementación
+├── config/site.ts        SITE: brand, author, routes, navigation, workspaces and SEO
+├── features/             One folder per module (transactions, debts, mcp…)
+├── libs/                 SEO, Supabase, dates, amounts and pure utilities
+├── types/database.ts     Generated database types
+└── styles/globals.css    Tailwind, theme tokens and per-workspace primaries
+supabase/                 config.toml, migrations and pgTAP tests (tests/)
+.github/                  CI, Dependabot and issue and PR templates
+docs/                     Product, UI and architecture documentation
+specs/                    Implementation specs
 ```
 
-## Documentación
+## Documentation
 
-| Documento                                        | Contenido                                       |
-| ------------------------------------------------ | ----------------------------------------------- |
-| [`docs/installation.md`](docs/installation.md)   | Variables, Supabase y proveedores OAuth         |
-| [`docs/architecture.md`](docs/architecture.md)   | Capas, anatomía de una feature, nombres y tests |
-| [`docs/product.md`](docs/product.md)             | Especificación de producto y del score          |
-| [`docs/ui.md`](docs/ui.md)                       | Tokens, componentes y guía de la interfaz       |
-| [`docs/mcp.md`](docs/mcp.md)                     | Servidor MCP para agentes de IA                 |
-| [`docs/security.md`](docs/security.md)           | Modelo de amenazas y checklist de Supabase      |
-| [`docs/performance.md`](docs/performance.md)     | Línea base y mediciones de rendimiento          |
-| [`docs/media-credits.md`](docs/media-credits.md) | Créditos de videos y tomas de stock             |
-| [`DESIGN.md`](DESIGN.md)                         | Sistema visual                                  |
-| [`PRODUCT.md`](PRODUCT.md)                       | Usuarios, propósito, voz y principios de diseño |
-| [`CHANGELOG.md`](CHANGELOG.md)                   | Historial de versiones                          |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md)             | Cómo contribuir                                 |
-| [`SECURITY.md`](SECURITY.md)                     | Versiones soportadas y cómo reportar una falla  |
+| Document                                         | Contents                                       |
+| ------------------------------------------------ | ---------------------------------------------- |
+| [`docs/installation.md`](docs/installation.md)   | Variables, Supabase and OAuth providers        |
+| [`docs/architecture.md`](docs/architecture.md)   | Layers, anatomy of a feature, naming and tests |
+| [`docs/product.md`](docs/product.md)             | Product and score specification                |
+| [`docs/ui.md`](docs/ui.md)                       | Tokens, components and interface guide         |
+| [`docs/mcp.md`](docs/mcp.md)                     | MCP server for AI agents                       |
+| [`docs/security.md`](docs/security.md)           | Threat model and Supabase checklist            |
+| [`docs/performance.md`](docs/performance.md)     | Performance baseline and measurements          |
+| [`docs/media-credits.md`](docs/media-credits.md) | Credits for videos and stock footage           |
+| [`DESIGN.md`](DESIGN.md)                         | Visual system                                  |
+| [`PRODUCT.md`](PRODUCT.md)                       | Users, purpose, voice and design principles    |
+| [`CHANGELOG.md`](CHANGELOG.md)                   | Version history                                |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md)             | How to contribute                              |
+| [`SECURITY.md`](SECURITY.md)                     | Supported versions and how to report a flaw    |
 
-## Hoja de ruta
+## Roadmap
 
-- [x] Base del proyecto: configuración, SEO y documentación
-- [x] Landing page y páginas legales
-- [x] Autenticación con Supabase (`/sign-in`, `/sign-up`, Google y GitHub)
-- [x] Dashboard con aside y selector de espacio _Personal_ / _Empresa_
-- [x] Registro de movimientos (ingresos, gastos, categorías, cuentas y traspasos)
-- [x] Gráficas y reportes
-- [x] Score financiero
-- [x] Motor de recomendaciones
-- [x] Importar desde Excel o CSV y exportar a Excel, CSV y PDF
-- [x] Servidor MCP para agentes de IA
-- [x] Auditoría de seguridad y endurecimiento (cabeceras, rate limiting)
-- [x] Lanzamiento 1.0.0
-- [ ] Tests e2e en CI
-- [ ] Monitoreo de errores y analítica
-- [ ] Correos: recuperar contraseña, confirmar y cambiar email
-- [ ] Filtros unificados y revisión visual en móvil
+- [x] Project foundation: configuration, SEO and documentation
+- [x] Landing page and legal pages
+- [x] Supabase authentication (`/sign-in`, `/sign-up`, Google and GitHub)
+- [x] Dashboard with aside and _Personal_ / _Business_ workspace switcher
+- [x] Movements (income, expenses, categories, accounts and transfers)
+- [x] Charts and reports
+- [x] Financial score
+- [x] Recommendation engine
+- [x] Import from Excel or CSV and export to Excel, CSV and PDF
+- [x] MCP server for AI agents
+- [x] Security audit and hardening (headers, rate limiting)
+- [x] 1.0.0 launch
+- [ ] End-to-end tests in CI
+- [ ] Error monitoring and analytics
+- [ ] Email: password reset, email confirmation and email change
+- [ ] Unified filters and mobile visual review
+- [ ] Internationalization (i18n) of the interface
 
-El detalle de cada módulo está en [docs/product.md](docs/product.md).
+Each module is detailed in [docs/product.md](docs/product.md).
 
 ## Recognition
 
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/iangelmanuel/badge.svg)](https://hub.xerj.org/contributors/iangelmanuel)
 
-Tesoro sirvió como contribución al XERJ Corpus Hub.
+Tesoro was contributed to the XERJ Corpus Hub.
 
-## Apoya el proyecto
+## Support the project
 
-Si Tesoro te sirve, puedes invitarme un café o dejarle una estrella ⭐ al
-repo.
+If Tesoro is useful to you, you can buy me a coffee or give the repo a star ⭐.
 
-[<img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Invítame un café en Buy Me a Coffee" width="217" height="60">](https://buymeacoffee.com/iangelmanuel)
+[<img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee on Buy Me a Coffee" width="217" height="60">](https://buymeacoffee.com/iangelmanuel)
 
-## Licencia
+## License
 
-Código bajo licencia [MIT](LICENSE). Puedes usarlo, copiarlo, modificarlo y
-distribuirlo para lo que quieras — proyectos personales, educativos o
-comerciales — con una sola condición: conservar el aviso de copyright que
-reconoce a **Angel De La Torre (Angel DM)** como autor original.
+Code released under the [MIT](LICENSE) license. You can use, copy, modify and
+distribute it for anything you like — personal, educational or commercial
+projects — on one condition: keep the copyright notice that credits
+**Angel De La Torre (Angel DM)** as the original author.
 
-## Autor
+## Author
 
 **Angel De La Torre** — Angel DM
 
@@ -208,8 +212,8 @@ reconoce a **Angel De La Torre (Angel DM)** como autor original.
 
 <div align="center">
 
-Si te sirvió algo de este repo, deja una estrella ⭐
+If anything in this repo helped you, leave a star ⭐
 
-Hecho por [Angel DM](https://angeldm.dev)
+Made by [Angel DM](https://angeldm.dev)
 
 </div>

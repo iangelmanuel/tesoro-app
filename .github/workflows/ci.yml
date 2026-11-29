@@ -1,6 +1,6 @@
 name: CI
 
-# Solo lectura del repo: ningún job necesita más (SPEC 58)
+# Read-only repo access: no job needs more (SPEC 58)
 permissions:
   contents: read
 
@@ -15,8 +15,8 @@ on:
     branches: [master]
   workflow_dispatch:
 
-# Actions fijadas por SHA de commit (con el tag en el comentario). Dependabot
-# (ecosistema github-actions) las sube. Node sale de .nvmrc, versión exacta.
+# Actions pinned by commit SHA (with the tag in the comment). Dependabot
+# (github-actions ecosystem) bumps them. Node comes from .nvmrc, exact version.
 
 jobs:
   quality:
@@ -52,11 +52,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          # Sin `pnpm install` no hay store que cachear: con la caché
-          # automática (por `packageManager`) el post-step falla (SPEC 59)
+          # Without `pnpm install` there is no store to cache: with the automatic
+          # cache (from `packageManager`) the post-step fails (SPEC 59)
           package-manager-cache: false
 
-      # Falla con vulnerabilidades altas o críticas en dependencias de producción
+      # Fails on high or critical vulnerabilities in production dependencies
       - run: pnpm audit --prod --audit-level high
 
   build:

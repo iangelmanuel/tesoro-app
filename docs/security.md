@@ -53,6 +53,8 @@ to every route (`headers()`); `security-headers.test.ts` pins their values.
   `X-Frame-Options: DENY` as a backup for `frame-ancestors`.
 - When adding an external origin (script, image, API), it's added in
   `security-headers.ts` and in its test.
+- Speed Insights, Web Analytics (`/_vercel/*`) and Sentry (`/monitoring`)
+  use the app's own origin in production, so they need no new origin.
 
 ## Rate limiting
 
@@ -83,6 +85,67 @@ Per user, in Postgres, without an external service.
 - What happens before the session (sign-in, sign-up) uses Supabase Auth's
   limits (see the checklist): a function for `anon` with the IP as a
   parameter would let anyone spend another IP's quota.
+
+## Error monitoring and analytics
+
+Since [SPEC 60](../specs/60-e2e-error-monitoring-and-analytics.md), three
+services receive data from the app. None of them gets the user's finances,
+and none sets cookies.
+
+| Service               | What leaves the app                                                              | Where             | How it's cleaned                                                     |
+| --------------------- | -------------------------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------- |
+| Vercel Speed Insights | Web Vitals and the visited route                                                 | Every page        | `normalizeVitalsUrl`: no query string or hash, business id → `[id]`  |
+| Vercel Web Analytics  | Page views (route, country, browser, device)                                     | Public pages only | `normalizeVitalsUrl` in `beforeSend`; no custom events               |
+| Sentry                | Technical errors: message, stack trace, normalized route, browser (`user-agent`) | Vercel production | `dataCollection` at its minimum, `scrubSentryEvent`, panel scrubbers |
+
+Sentry is set up in `src/libs/sentry/options.ts` (shared by Node, Edge and
+the browser), `instrumentation.ts`, `instrumentation-client.ts` and
+`app/global-error.tsx`:
+
+- **Production only.** It's only initialized with `NEXT_PUBLIC_SENTRY_DSN`
+  and `VERCEL_ENV === "production"`. Locally, in previews and in CI nothing
+  is initialized, so nothing is sent (the e2e fixture fails on any request
+  to the tunnel or to Sentry).
+- **Errors only.** `tracesSampleRate: 0`, no Session Replay and no session
+  pings; the tracing and Replay code is left out of the bundle
+  (`bundleSizeOptimizations`).
+- **What the SDK collects on its own**, `dataCollection`: no user info,
+  cookies, bodies, query strings, local variables or database data; only the
+  `user-agent` header.
+- **`scrubSentryEvent` / `scrubSentryBreadcrumb`** (`src/libs/sentry/scrub.ts`,
+  with tests) as `beforeSend` / `beforeBreadcrumb`: they drop cookies,
+  headers (except `user-agent`), body, query string and `env` from the
+  request; keep only an optional `user.id`; normalize URLs with
+  `normalizeVitalsUrl`; remove keys that look like user data (`amount`,
+  `note`, `description`, `email`, `name`…) from `extra` and custom
+  `contexts`; and redact emails, UUIDs and numbers of four or more digits in
+  messages and exceptions. Console and DOM breadcrumbs are dropped; request
+  breadcrumbs keep only method, URL and status.
+- **Tunnel on `/monitoring`.** The browser sends its events to the app's own
+  origin and the server forwards them to Sentry (only for its DSN), so the
+  CSP has no new origin. `proxy.ts` skips the path (no session) and
+  `robots.ts` blocks it.
+- **Source maps** are uploaded in Vercel's build with `SENTRY_AUTH_TOKEN`,
+  `SENTRY_ORG` and `SENTRY_PROJECT` (Vercel variables, never in the repo) and
+  deleted afterwards, so they aren't published. The build passes without
+  them.
+- A new place that attaches data to an error (`setExtra`, `setContext`,
+  `captureException` with context) checks that its keys go through the
+  scrubber's list, or adds them there and to its test.
+
+### Sentry dashboard checklist
+
+Applied by hand in the Sentry project. Status: **pending** until the owner
+marks it.
+
+| Setting               | Where                                     | Expected value                                    | Status  |
+| --------------------- | ----------------------------------------- | ------------------------------------------------- | ------- |
+| Data Scrubber         | Project Settings → Security & Privacy     | On                                                | Pending |
+| Use Default Scrubbers | Project Settings → Security & Privacy     | On                                                | Pending |
+| Store IP addresses    | Project Settings → Security & Privacy     | Off                                               | Pending |
+| Variables in Vercel   | Vercel → Settings → Environment Variables | The four Sentry variables, Production only        | Pending |
+| First real events     | Sentry → Issues                           | Reviewed by hand: no amounts, notes, emails or IP | Pending |
+| Web Analytics         | Vercel → Analytics                        | On                                                | Pending |
 
 ## How to run an audit round
 

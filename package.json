@@ -1,6 +1,6 @@
 {
   "name": "tesoro-app",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Tesoro: gestor y recomendador de finanzas personales y empresariales de código abierto. A partir de los registros del usuario genera gráficas claras, recomendaciones y un score de salud financiera, con espacios separados para Personal y Empresa. Construido con Next.js, React, Tailwind CSS y Supabase.",
   "license": "MIT",
@@ -52,14 +52,18 @@
     "prettier:check": "prettier . --check",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
     "brand:assets": "node scripts/generate-brand-assets.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
     "@dnd-kit/react": "0.5.3",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@sentry/nextjs": "11.20.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.0",
+    "@vercel/analytics": "2.0.1",
     "@vercel/speed-insights": "2.1.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
@@ -86,6 +90,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
     "@tailwindcss/turbopack": "4.3.5",
     "@trivago/prettier-plugin-sort-imports": "6.0.2",
     "@types/html-to-pdfmake": "2.4.5",

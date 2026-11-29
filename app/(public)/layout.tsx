@@ -1,3 +1,4 @@
+import { WebAnalytics } from "@/components/seo/web-analytics"
 import { SiteFooter } from "@/components/site/site-footer"
 import { SiteHeader } from "@/components/site/site-header"
 import { ThemeProvider } from "@/components/theme/theme-provider"
@@ -5,7 +6,8 @@ import { ThemeProvider } from "@/components/theme/theme-provider"
 export default function PublicLayout({
   children
 }: Readonly<{ children: React.ReactNode }>) {
-  // Siempre en claro, sin selector de tema (SPEC 40)
+  // Always light, without a theme switch (SPEC 40). Visit analytics only
+  // here, on the public pages (SPEC 60)
   return (
     <ThemeProvider forcedTheme="light">
       <div
@@ -16,6 +18,7 @@ export default function PublicLayout({
         <div className="flex-1">{children}</div>
         <SiteFooter />
       </div>
+      <WebAnalytics />
     </ThemeProvider>
   )
 }

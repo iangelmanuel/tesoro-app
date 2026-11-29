@@ -7,8 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-11-29
+
+Closes the 1.0 launch (SPEC 60): end-to-end tests on every PR against a local Supabase, production errors in Sentry without financial data, and visit analytics on the public pages, with the privacy policy updated to match.
+
+### Added
+
+- **End-to-end tests with Playwright** (`e2e/`, `playwright.config.ts`, `pnpm e2e` and `pnpm e2e:ui`), on the production build in two projects, `desktop` (1280 × 800) and `mobile` (Pixel 7): the public pages load without console errors or CSP violations, sign-up, sign-out and sign-in (and a wrong password), recording an income and an expense that show up in Movements and the summary, and creating a business from the Empresa empty state. Each test signs up its own user.
+- **`e2e` CI job**: starts a reduced local Supabase on the runner (`supabase/setup-cli` pinned by SHA), builds with its URL and publishable key, caches the Playwright browser and uploads the report and traces when it fails. No secrets.
+- **`supabase/seed.sql`**: replicates production's table grants on the local stack, which new Supabase images no longer give.
+- **Error monitoring with Sentry** (`@sentry/nextjs`), errors only and only in Vercel's production with `NEXT_PUBLIC_SENTRY_DSN`: `instrumentation.ts` (Node and Edge, `onRequestError`), `instrumentation-client.ts` and `app/global-error.tsx`, a new error screen for when the root layout fails. No tracing, Session Replay or session pings, and their code is left out of the bundle. Source maps are uploaded in Vercel's build and not published.
+- **`scrubSentryEvent` and `scrubSentryBreadcrumb`** (`src/libs/sentry/scrub.ts`, with tests): strip cookies, headers (except `user-agent`), bodies, query strings, local variables and user fields but an optional id, normalize URLs, drop keys that look like user data and redact emails, ids and long numbers before any event leaves the app.
+- **Vercel Web Analytics** on the public pages only (`app/(public)/layout.tsx`), with the same URL normalization as Speed Insights and no custom events.
+- `docs/installation.md`: how to run the end-to-end tests locally; `docs/security.md`: what leaves the app to each service, how it's cleaned and the Sentry dashboard checklist.
+
 ### Changed
 
+- **Privacy policy**: Sentry and Vercel Web Analytics are listed as processors, and the cookies section now says visits are measured on the public pages only, without cookies or cross-site tracking.
+- Sentry's events go through the app's own origin (`/monitoring`), so the CSP needs no new origin; the path skips the session proxy and is blocked in `robots.txt`.
 - **The default branch is now `main`** (was `master`). CI runs on `main`, and the README badge, contributing guide, security policy, installation guide, bug report template and `SITE` links point to it. GitHub redirects old `master` links.
 
 ## [1.0.0] — 2026-11-29
@@ -769,7 +785,7 @@ Actualización a Node.js 26 (LTS), dependencias exactas y ajustes de tooling.
 
 ## Version Support
 
-- **Current version**: 1.0.0
+- **Current version**: 1.1.0
 - **Node.js**: >= 26.13.0
 - **pnpm**: 12.18.0
 - **Next.js**: 16.4.5

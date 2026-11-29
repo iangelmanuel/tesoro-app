@@ -134,6 +134,21 @@ export const PRIVACY: LegalContent = {
               identificadores de tus espacios. No usa cookies, no te identifica
               y no recibe tus datos financieros.
             </li>
+            <li>
+              <strong>Vercel Web Analytics:</strong> cuenta las visitas a las
+              páginas públicas (la página de inicio, las páginas legales y la
+              guía MCP), con la ruta visitada, el país, el navegador y el tipo
+              de dispositivo. No mide el dashboard ni tu cuenta, no usa cookies
+              ni identificadores y no recibe tus datos financieros.
+            </li>
+            <li>
+              <strong>Sentry:</strong> recibe los errores técnicos de la
+              aplicación para poder corregirlos: el mensaje del error, la ruta
+              sin parámetros ni identificadores de tus espacios y el navegador.
+              Antes de enviarlo se quitan los montos, las notas, las
+              descripciones, los emails, las cookies y tu dirección IP. No graba
+              tu sesión ni mide tu navegación.
+            </li>
           </ul>
           <p>
             Sus servidores pueden estar fuera de Colombia, por lo que tus datos
@@ -166,9 +181,11 @@ export const PRIVACY: LegalContent = {
             </li>
           </ul>
           <p>
-            No usamos analítica de comportamiento, píxeles de seguimiento ni
-            cookies de terceros. La medición de rendimiento de Vercel Speed
-            Insights (ver Encargados) no guarda nada en tu navegador.
+            Solo medimos las visitas a las páginas públicas, sin cookies ni
+            seguimiento entre sitios, y nada dentro del dashboard. No usamos
+            píxeles de seguimiento ni cookies de terceros. Vercel Speed
+            Insights, Vercel Web Analytics y Sentry (ver Encargados) no guardan
+            nada en tu navegador.
           </p>
         </>
       )

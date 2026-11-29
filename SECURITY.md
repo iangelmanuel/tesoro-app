@@ -7,12 +7,13 @@ seguridad en serio y agradecemos cualquier reporte responsable.
 
 | Versión | Soportada          |
 | ------- | ------------------ |
-| 0.5.x   | :white_check_mark: |
-| < 0.5   | :x:                |
+| 1.0.x   | :white_check_mark: |
+| < 1.0   | :x:                |
 
-**Versión actual**: 0.5.0 — auditoría de seguridad en tres rondas y
-endurecimiento: cabeceras de seguridad, rate limiting por usuario, autoridad
-de los agentes MCP en la base de datos y CI endurecido (SPEC 58).
+**Versión actual**: 1.0.0 — primera versión estable. Incluye la auditoría de
+seguridad en tres rondas y el endurecimiento de SPEC 58 (cabeceras de
+seguridad, rate limiting por usuario, autoridad de los agentes MCP en la base
+de datos y CI endurecido), con las actions del CI al día (SPEC 59).
 
 ## Reportar una vulnerabilidad
 

@@ -103,8 +103,9 @@ SPEC 24:
 - **Estrellas de GitHub**: `getRepoStars()` (`src/libs/github.ts`) las pide
   en el servidor con `"use cache"` y `cacheLife("hours")`. Si la API falla, el
   enlace se muestra sin número.
-- **Footer**: `Logo`, slogan, legales, repositorio, issues, seguridad, redes de
-  `SITE.social`, licencia, versión y "Hecho por" `SITE.author`.
+- **Footer**: `Logo`, slogan, legales, repositorio, issues, seguridad,
+  "Invítame un café" (`SITE.support`), redes de `SITE.social`, licencia,
+  versión y "Hecho por" `SITE.author`.
 - La landing no hace peticiones a dominios externos desde el navegador: sin
   analítica ni cookies de terceros; los videos se sirven desde el propio sitio
   y las estrellas se resuelven en el servidor.

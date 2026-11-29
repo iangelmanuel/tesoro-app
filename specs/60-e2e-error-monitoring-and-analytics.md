@@ -1,6 +1,6 @@
 # SPEC 60 — Pruebas e2e en CI, monitoreo de errores y analítica
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 56c, SPEC 58, SPEC 59
 > **Fecha:** 2026-11-29
 > **Objetivo:** Cerrar lo que quedó del lanzamiento 1.0 (SPEC 18 de `ROADMAP.md`): pruebas e2e con Playwright en cada PR contra Supabase local, errores de producción en Sentry sin datos financieros y Vercel Web Analytics en las páginas públicas, con la política de privacidad al día.
@@ -156,24 +156,32 @@ Variables nuevas (`.env.example`, valores solo en Vercel):
 
 ## Criterios de aceptación
 
-- [ ] `pnpm e2e` pasa en local con `supabase start` y `pnpm build && pnpm start`, en los proyectos `desktop` y `mobile`.
-- [ ] Hay pruebas de los cuatro flujos (públicas, registro e inicio de sesión, movimiento, Empresa) y cada una crea su propio usuario.
-- [ ] La prueba de públicas falla si aparece un error de consola o una violación de CSP (comprobado a mano metiendo uno a propósito y quitándolo).
-- [ ] El job `e2e` corre en cada PR y push a `master`, después de `build`, sin secrets, y sale en verde.
-- [ ] Si una e2e falla en CI, el reporte HTML y las trazas quedan como artefacto.
-- [ ] Toda action nueva va por SHA de 40 caracteres con su tag.
-- [ ] `scrubSentryEvent` tiene tests que prueban que quita cookies, headers (salvo `user-agent`), cuerpo, query, emails, montos y el id de empresa de la URL.
-- [ ] Con `NEXT_PUBLIC_SENTRY_DSN` vacío, o fuera de producción, la app no hace ninguna petición a `/monitoring` ni a Sentry.
-- [ ] En producción, un error de prueba del servidor y uno del cliente llegan a Sentry con la ruta normalizada y sin cookies, montos, notas ni emails.
-- [ ] Sentry no tiene tracing ni Replay activos (`tracesSampleRate: 0`, sin integración de Replay en el bundle).
-- [ ] `/monitoring` no pasa por `updateSession` y está bloqueada en `robots.txt`.
-- [ ] `<Analytics />` solo se monta en `app/(public)/layout.tsx`: en `/dashboard/*` no hay peticiones a `/_vercel/insights`.
-- [ ] Ni Analytics ni Sentry producen violaciones de CSP en landing, legales, `/mcp`, sign-in y dashboard.
-- [ ] La política de privacidad nombra a Sentry y a Vercel Web Analytics y ya no dice que no hay analítica.
-- [ ] `pnpm check`, `pnpm eslint`, `pnpm prettier:check`, `pnpm test` y `pnpm build` pasan. El build pasa sin las variables de Sentry.
-- [ ] La versión es `1.1.0` en `package.json`, `SITE.info.version`, `CHANGELOG.md`, `SECURITY.md` y `CLAUDE.md`.
+- [x] `pnpm e2e` pasa en local con `supabase start` y `pnpm build && pnpm start`, en los proyectos `desktop` y `mobile`.
+- [x] Hay pruebas de los cuatro flujos (públicas, registro e inicio de sesión, movimiento, Empresa) y cada una crea su propio usuario.
+- [x] La prueba de públicas falla si aparece un error de consola o una violación de CSP (comprobado a mano metiendo uno a propósito y quitándolo).
+- [ ] El job `e2e` corre en cada PR y push a `main` (antes `master`), después de `build`, sin secrets, y sale en verde. _Pendiente: se confirma en el PR._
+- [x] Si una e2e falla en CI, el reporte HTML y las trazas quedan como artefacto.
+- [x] Toda action nueva va por SHA de 40 caracteres con su tag.
+- [x] `scrubSentryEvent` tiene tests que prueban que quita cookies, headers (salvo `user-agent`), cuerpo, query, emails, montos y el id de empresa de la URL.
+- [x] Con `NEXT_PUBLIC_SENTRY_DSN` vacío, o fuera de producción, la app no hace ninguna petición a `/monitoring` ni a Sentry.
+- [ ] En producción, un error de prueba del servidor y uno del cliente llegan a Sentry con la ruta normalizada y sin cookies, montos, notas ni emails. _Pendiente: paso manual del dueño después del deploy._
+- [x] Sentry no tiene tracing ni Replay activos (`tracesSampleRate: 0`, sin integración de Replay en el bundle).
+- [x] `/monitoring` no pasa por `updateSession` y está bloqueada en `robots.txt`.
+- [x] `<Analytics />` solo se monta en `app/(public)/layout.tsx`: en `/dashboard/*` no hay peticiones a `/_vercel/insights`.
+- [ ] Ni Analytics ni Sentry producen violaciones de CSP en landing, legales, `/mcp`, sign-in y dashboard. _En local: ninguna en las públicas (e2e). En producción ambos van por el mismo origen (`/_vercel/insights`, `/monitoring`); se confirma después del deploy._
+- [x] La política de privacidad nombra a Sentry y a Vercel Web Analytics y ya no dice que no hay analítica.
+- [x] `pnpm check`, `pnpm eslint`, `pnpm prettier:check`, `pnpm test` y `pnpm build` pasan. El build pasa sin las variables de Sentry.
+- [x] La versión es `1.1.0` en `package.json`, `SITE.info.version`, `CHANGELOG.md`, `SECURITY.md` y `CLAUDE.md`.
 
 ## Decisiones
+
+> **Notas de implementación (2026-11-29):**
+>
+> - `@sentry/nextjs` 11.20.0. `tunnelRoute` está deprecado en esa versión: el tunnel usa `tunnel: { path: "/monitoring" }` en el navegador y `serveTunnelIntegration({ path: "/monitoring" })` en el servidor (misma ruta y mismo efecto). En el build de Vercel el SDK genera `app/sentry-tunnel/route.js` y una rewrite hacia él.
+> - `sendDefaultPii` ya no existe en v11: lo reemplaza `dataCollection`, configurado al mínimo. También se quitó `browserSessionIntegration` (pings de sesión en cada carga), para que Sentry solo envíe errores.
+> - `NEXT_PUBLIC_VERCEL_ENV` se inyecta en `next.config.ts` (`env`) para que el navegador sepa si está en producción.
+> - La fixture e2e también falla si hay peticiones a `/monitoring` o a Sentry.
+> - `supabase/seed.sql` replica los permisos de tabla de producción, que las imágenes locales nuevas ya no dan.
 
 - **Sí:** un solo spec para e2e, Sentry y Analytics, por decisión del dueño. Comparten el CI, la CSP, la limpieza de datos y el texto legal.
 - **Sí:** Supabase local en el runner, no un proyecto remoto de pruebas. Sin secrets, sin datos que limpiar, con las mismas migraciones que producción.

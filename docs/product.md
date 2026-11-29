@@ -1,2120 +1,2191 @@
-# Producto
+# Product
 
-Visión y alcance de Tesoro. Este documento describe **qué** se construye; el
-**cómo** se decide al implementar cada módulo.
+Tesoro's vision and scope. This document describes **what** is built; the
+**how** is decided when implementing each module.
 
-## Principios
+The app's interface is in Spanish (`es-CO`). UI terms, button labels and
+messages are quoted in Spanish as the user sees them, with an English gloss
+where it helps.
 
-- **Parte de tus registros**: Tesoro no exige configurar nada desde cero ni
-  conectar un banco. Cada gráfica, recomendación y score se calcula a partir de
-  los movimientos que el usuario registra.
-- **Claridad antes que cantidad**: pocas métricas, bien explicadas y bien
-  presentadas.
-- **Privacidad por defecto**: cada usuario solo ve sus datos (RLS en Supabase).
-- **Código abierto**: licencia MIT, desplegable por cualquiera.
+## Principles
 
-## Mapa de rutas
+- **Starts from your records**: Tesoro doesn't require setting anything up
+  from scratch or connecting a bank. Every chart, recommendation and score is
+  calculated from the movements the user records.
+- **Clarity over quantity**: few metrics, well explained and well presented.
+- **Private by default**: each user only sees their own data (RLS in
+  Supabase).
+- **Open source**: MIT license, deployable by anyone.
 
-| Ruta                             | Qué es                                      | Indexable |
+## Route map
+
+| Route                            | What it is                                  | Indexable |
 | -------------------------------- | ------------------------------------------- | --------- |
-| `/`                              | Landing                                     | Sí        |
-| `/legal/[slug]`                  | Privacidad (`privacy`) y Términos (`terms`) | Sí        |
-| `/sign-in`                       | Inicio de sesión                            | Sí        |
-| `/sign-up`                       | Registro                                    | Sí        |
-| `/auth/callback`                 | Callback de OAuth (Google, GitHub)          | No        |
-| `/account-deleted`               | Cuenta en periodo de gracia del borrado     | No        |
-| `/dashboard`                     | Redirige a `/dashboard/personal`            | No        |
-| `/dashboard/account`             | Redirige a `/dashboard/account/general`     | No        |
-| `/dashboard/account/general`     | Perfil, avatar y email                      | No        |
-| `/dashboard/account/security`    | Contraseña y borrar cuenta                  | No        |
-| `/dashboard/account/privacy`     | Ocultar cifras                              | No        |
-| `/dashboard/account/preferences` | Moneda                                      | No        |
-| `/dashboard/personal/...`        | Espacio Personal (requiere sesión)          | No        |
-| `/dashboard/business`            | Redirige a la empresa o estado vacío        | No        |
-| `/dashboard/business/[id]/...`   | Espacio de una empresa                      | No        |
+| `/`                              | Landing                                     | Yes       |
+| `/legal/[slug]`                  | Privacy (`privacy`) and Terms (`terms`)     | Yes       |
+| `/sign-in`                       | Sign in                                     | Yes       |
+| `/sign-up`                       | Sign up                                     | Yes       |
+| `/auth/callback`                 | OAuth callback (Google, GitHub)             | No        |
+| `/account-deleted`               | Account in the deletion grace period        | No        |
+| `/dashboard`                     | Redirects to `/dashboard/personal`          | No        |
+| `/dashboard/account`             | Redirects to `/dashboard/account/general`   | No        |
+| `/dashboard/account/general`     | Profile, avatar and email                   | No        |
+| `/dashboard/account/security`    | Password and account deletion               | No        |
+| `/dashboard/account/privacy`     | Hide figures                                | No        |
+| `/dashboard/account/preferences` | Currency                                    | No        |
+| `/dashboard/personal/...`        | Personal workspace (requires a session)     | No        |
+| `/dashboard/business`            | Redirects to the business or an empty state | No        |
+| `/dashboard/business/[id]/...`   | A business's workspace                      | No        |
 
-Las rutas viven en `SITE.routes` y la navegación de los espacios en
-`SITE.navigation.personal` y `SITE.navigation.business`, agrupadas en "Día a
-día", "Tu plan" / "Tu operación" y "Entiende tu dinero" / "Entiende tu
-negocio" (SPEC 31). Empresa usa `segment`, que se agrega a
-`/dashboard/business/[id]`. `robots.ts` bloquea `/dashboard/`, `/api/` y
-`/auth/`, y `proxy.ts` exige sesión en `/dashboard/*`. Los slugs van en inglés
-(`/transactions`, `/recurring`, `/recurring-income`, `/budgets`, `/goals`, `/debts`,
-`/reports`, `/recommendations`); la UI, en español. Cada empresa vive en
-`/dashboard/business/[id]/...`, para que la URL refleje el espacio activo.
+Routes live in `SITE.routes` and the workspaces' navigation in
+`SITE.navigation.personal` and `SITE.navigation.business`, grouped into "Día
+a día", "Tu plan" / "Tu operación" and "Entiende tu dinero" / "Entiende tu
+negocio" (SPEC 31). Empresa uses `segment`, which is appended to
+`/dashboard/business/[id]`. `robots.ts` blocks `/dashboard/`, `/api/` and
+`/auth/`, and `proxy.ts` requires a session on `/dashboard/*`. Slugs are in
+English (`/transactions`, `/recurring`, `/recurring-income`, `/budgets`,
+`/goals`, `/debts`, `/reports`, `/recommendations`); the UI, in Spanish.
+Each business lives at `/dashboard/business/[id]/...`, so the URL reflects
+the active workspace.
 
 ## Landing
 
-Presenta el producto y lleva a crear cuenta. Vive en el grupo `app/(public)/`,
-cuyo layout pone el header y el footer públicos en `/` y `/legal/*` (no en
-auth ni en el dashboard).
+It presents the product and leads to creating an account. It lives in the
+`app/(public)/` group, whose layout sets the public header and footer on `/`
+and `/legal/*` (not on auth or the dashboard).
 
-Secciones, en orden (`src/features/landing/components/`), rediseñadas en
+Sections, in order (`src/features/landing/components/`), redesigned in
 SPEC 24:
 
-1. **Hero**: el slogan como `<h1>`, un texto corto, CTA "Crear cuenta" y "Ver
-   la demo" (ancla a `#demo`) y la lista "Gratis · Sin conectar bancos ·
-   Código abierto (MIT)". Desde SPEC 40 es una banda oscura en los dos temas,
-   en una columna, sobre un video de ambiente (`public/videos/hero.*`): tomas
-   de stock con licencia libre (manos con billetes, una libreta, recibos, un
-   pequeño negocio) en un loop de 15 s con tinte verde de marca, sin texto ni
-   caras. El video vende la idea, no muestra la app (para eso está la
-   demo). El póster es el primer pintado; con reduced motion, ahorro de
-   datos o sin JS solo se ve el póster. Créditos en
+1. **Hero**: the slogan as `<h1>`, a short text, the "Crear cuenta" CTA and
+   "Ver la demo" (anchor to `#demo`) and the list "Gratis · Sin conectar
+   bancos · Código abierto (MIT)". Since SPEC 40 it's a dark band in both
+   themes, in one column, over an ambient video (`public/videos/hero.*`):
+   freely licensed stock shots (hands with banknotes, a notebook, receipts, a
+   small business) in a 15 s loop with a brand green tint, without text or
+   faces. The video sells the idea, it doesn't show the app (that's what the
+   demo is for). The poster is the first paint; with reduced motion, data
+   saver or no JS only the poster shows. Credits in
    [media-credits.md](media-credits.md).
-2. **Demo** (`#demo`): el video principal (`SITE.landing.demo`) en
-   `demo-player.tsx`. Póster hasta que el usuario pulsa play, sin autoplay y
-   con `preload="none"`. JSON-LD `VideoObject` con `buildVideoSchema()`.
-3. **Funciones** (`#funciones`): recorrido con pestañas (`feature-tour.tsx`)
-   y el clip grande de la función elegida (`SITE.landing.clips`, unido a
-   `SITE.features` por el título). "Código abierto" no tiene clip: lo cuenta su
-   sección.
-4. **Score** (`#score`, rediseñado en SPEC 40): a la izquierda
-   `LandingScoreVisual`, un score de ejemplo (78, "Bueno") como cifra grande;
-   a la derecha una barra que suma 100 y los 7 factores con su peso, sin
-   descripciones ni rangos (eso se explica en el dashboard). Los pesos son
-   constantes de presentación copiadas de [Factores y pesos](#factores-y-pesos);
-   si cambian allí, se cambian en `score-section.tsx`. Las bandas (para el
-   chip del ejemplo) viven en `score-bands.ts`.
-5. **Personal y Empresa**: `SITE.workspaces.types` lado a lado, cada uno
-   con su color real (`--workspace-personal`, `--workspace-business`) y su
-   estructura como el aside del dashboard: los grupos de
-   `SITE.navigation.personal` y `SITE.navigation.business` (SPEC 40).
-6. **Código abierto** (`#open-source`): repositorio, issues y `CONTRIBUTING`
-   como enlaces de texto, para no competir con "Crear cuenta".
-7. **Cierre**: isotipo, slogan y CTA, como el final del video.
+2. **Demo** (`#demo`): the main video (`SITE.landing.demo`) in
+   `demo-player.tsx`. Poster until the user presses play, no autoplay and
+   `preload="none"`. `VideoObject` JSON-LD with `buildVideoSchema()`.
+3. **Features** (`#funciones`): a tab tour (`feature-tour.tsx`) and the large
+   clip of the chosen feature (`SITE.landing.clips`, joined to
+   `SITE.features` by title). "Código abierto" has no clip: its section tells
+   it.
+4. **Score** (`#score`, redesigned in SPEC 40): on the left
+   `LandingScoreVisual`, a sample score (78, "Bueno") as a large figure; on
+   the right a bar that adds up to 100 and the 7 factors with their weight,
+   without descriptions or ranges (that's explained in the dashboard). The
+   weights are presentation constants copied from
+   [Factors and weights](#factors-and-weights); if they change there, they're
+   changed in `score-section.tsx`. The bands (for the sample's chip) live in
+   `score-bands.ts`.
+5. **Personal and Empresa**: `SITE.workspaces.types` side by side, each with
+   its real color (`--workspace-personal`, `--workspace-business`) and its
+   structure like the dashboard's aside: the groups of
+   `SITE.navigation.personal` and `SITE.navigation.business` (SPEC 40).
+6. **Open source** (`#open-source`): repository, issues and `CONTRIBUTING`
+   as text links, so they don't compete with "Crear cuenta".
+7. **Closing**: mark, slogan and CTA, like the end of the video.
 
-- Los videos (`public/videos/`) muestran la app real grabada con datos de
-  ejemplo y la nota "Datos de ejemplo". El ejemplo del score también usa
-  datos ficticios y lo dice. El video del hero es material de stock, no la
-  app.
-- En claro, las páginas públicas (`app/(public)/`) van sobre blanco puro
-  (`data-surface="site"`); el gris de `--background` es del dashboard y la
-  auth.
-- **Header**: `Logo`, `SITE.navigation.main` en una pastilla al centro, el
-  enlace a GitHub con sus estrellas y los botones de sesión. Las páginas
-  públicas van siempre en claro, sin selector de tema (SPEC 40); el tema se
-  elige en el dashboard.
-  Es transparente arriba y gana fondo al hacer scroll. Los botones son una isla
-  en `<Suspense>` que lee la sesión con `getClaims()`; el fallback es el
-  estado sin sesión ("Iniciar sesión" y "Crear cuenta") y con sesión muestra
-  "Abrir Tesoro". Así `/` sigue prerenderizada (PPR). En móvil, los enlaces,
-  los botones y GitHub van en un `Drawer`.
-- **Estrellas de GitHub**: `getRepoStars()` (`src/libs/github.ts`) las pide
-  en el servidor con `"use cache"` y `cacheLife("hours")`. Si la API falla, el
-  enlace se muestra sin número.
-- **Footer**: `Logo`, slogan, legales, repositorio, issues, seguridad,
-  "Invítame un café" (`SITE.support`), redes de `SITE.social`, licencia,
-  versión y "Hecho por" `SITE.author`.
-- La landing no hace peticiones a dominios externos desde el navegador: sin
-  analítica ni cookies de terceros; los videos se sirven desde el propio sitio
-  y las estrellas se resuelven en el servidor.
+- The videos (`public/videos/`) show the real app recorded with sample data
+  and the "Datos de ejemplo" note. The score example also uses fictitious
+  data and says so. The hero video is stock footage, not the app.
+- In light, public pages (`app/(public)/`) sit on pure white
+  (`data-surface="site"`); the `--background` gray belongs to the dashboard
+  and auth.
+- **Header**: `Logo`, `SITE.navigation.main` in a pill in the center, the
+  GitHub link with its stars and the session buttons. Public pages are always
+  light, without a theme switcher (SPEC 40); the theme is chosen in the
+  dashboard. It's transparent at the top and gains a background on scroll.
+  The buttons are an island in `<Suspense>` that reads the session with
+  `getClaims()`; the fallback is the signed-out state ("Iniciar sesión" and
+  "Crear cuenta") and signed in it shows "Abrir Tesoro". That way `/` stays
+  prerendered (PPR). On mobile, the links, the buttons and GitHub go in a
+  `Drawer`.
+- **GitHub stars**: `getRepoStars()` (`src/libs/github.ts`) fetches them on
+  the server with `"use cache"` and `cacheLife("hours")`. If the API fails,
+  the link shows without a number.
+- **Footer**: `Logo`, slogan, legal pages, repository, issues, security,
+  "Invítame un café" (`SITE.support`), social links from `SITE.social`,
+  license, version and "Hecho por" `SITE.author`.
+- The landing makes no requests to external domains from the browser: no
+  third-party analytics or cookies; videos are served from the site itself
+  and the stars are resolved on the server.
 
-### Páginas legales
+### Legal pages
 
-`/legal/privacy` y `/legal/terms` salen de una sola ruta
-`app/(public)/legal/[slug]/page.tsx`, con `generateStaticParams` desde
-`SITE.legal`. Un slug desconocido responde 404.
+`/legal/privacy` and `/legal/terms` come from a single route,
+`app/(public)/legal/[slug]/page.tsx`, with `generateStaticParams` from
+`SITE.legal`. An unknown slug answers 404.
 
-- El contenido vive en TSX (`src/content/legal/privacy.tsx` y `terms.tsx`):
-  una descripción para la metadata y una lista de secciones (`id`, `title`,
-  `content`). `LegalDocument` pinta título, "Última actualización", índice con
-  anclas y cuerpo.
-- `SITE.legal[].updatedAt` se cambia a mano cada vez que cambia un texto.
-- La URL se arma con `legalHref(slug)`, nunca a mano.
-- Responsable: Angel De La Torre, persona natural en Colombia. Marco: Ley 1581
-  de 2012 y Decreto 1377 de 2013. Edad mínima: 18 años.
-- `/sign-up` muestra bajo el formulario "Al crear tu cuenta aceptas los
-  Términos y Condiciones y la Política de Privacidad". No hay checkbox ni se
-  guarda la versión aceptada.
+- The content lives in TSX (`src/content/legal/privacy.tsx` and
+  `terms.tsx`), in Spanish: a description for the metadata and a list of
+  sections (`id`, `title`, `content`). `LegalDocument` paints the title,
+  "Última actualización", an index with anchors and the body.
+- `SITE.legal[].updatedAt` is changed by hand every time a text changes.
+- The URL is built with `legalHref(slug)`, never by hand.
+- Data controller: Angel De La Torre, a natural person in Colombia.
+  Framework: Law 1581 of 2012 and Decree 1377 of 2013. Minimum age: 18.
+- `/sign-up` shows under the form "Al crear tu cuenta aceptas los Términos y
+  Condiciones y la Política de Privacidad". There's no checkbox and the
+  accepted version isn't stored.
 
-## Marca
+## Brand
 
-- **Isotipo** (SPEC 50): monograma T sobre una retícula de 64 × 64. El asta
-  son dos barras que suben, como una gráfica; la alta sostiene el travesaño.
-  Dos paths, sin cuadro ni fondo. Versiones: **tinta** (`mark.svg`, el
-  foreground claro `#151820`; en la UI, `currentColor`) y **color**
-  (`mark-color.svg`, la misma T en `#059669`). `app/icon.svg` sale de
-  `mark-color.svg`.
-- **Wordmark**: "Tesoro" en paths propios, sobre Inter Bold con una T
-  geométrica sin remates y el espaciado corregido a mano. No depende de la
-  fuente de la UI.
-- **Color de marca**: en la UI, `--brand` (emerald-500, `#10b981`), igual en
-  claro y oscuro. Los assets generados usan `BRAND_HEX` (`#059669`,
-  emerald-600) del script, que da ≥ 3:1 sobre blanco y sobre oscuro; SPEC 51
-  re-afina los dos. Para texto
-  pequeño se usa la utilidad `text-brand` (`--brand` mezclado con el
-  foreground), que cumple contraste AA en claro y oscuro.
-- **Primario de la UI** (`--primary`), según dónde estés:
-  - **Neutro** fuera de los espacios (landing, auth, legales, cuenta y el
-    estado vacío de Empresa): casi negro en claro, casi blanco en oscuro.
-  - **Emerald** en `/dashboard/personal/**` (emerald-600 en claro, un emerald
-    menos saturado en oscuro, `oklch(70% .15 162.5)`).
-  - **Naranja** en `/dashboard/business/[id]/**` (orange-600 en claro, un naranja
-    menos saturado en oscuro, `oklch(72% .18 48)`).
-  - Sobre emerald y naranja el texto es oscuro: el blanco no da AA.
-  - Lo decide la ruta: `WorkspaceThemeRoot` (layout del dashboard) pinta un
-    marcador `data-workspace` y `globals.css` cambia el primario con
-    `:has()`. Ningún componente recibe un color por props.
-  - Los overlays de Base UI (diálogos, menús, hojas) se montan dentro de ese
-    contenedor (`PortalContainerProvider`), así también toman el primario.
-- **Neutros**: negros y grises azulados (fondo, superficie, bordes, texto y
-  texto atenuado), con AA en claro y oscuro. En claro, tarjetas blancas sin
-  borde sobre un gris suave, con sombra en dos capas (`--surface-shadow`,
-  `--overlay-shadow`). En oscuro, fondo más profundo y neutro (≈ `#07080a`,
-  mismo matiz que el claro), niveles de superficie más separados y la
-  elevación sale de un brillo superior de 1 px más una sombra difusa, sin
-  bordes.
-- **Componente** `Logo` (`src/components/brand/logo.tsx`): isotipo y
-  wordmark inline en paths, con variante solo isotipo (`variant="mark"`),
-  tamaños `default` y `lg`, y `tone` (`"ink"` por defecto, `"color"`). Si
-  cambia `mark.svg`, se actualiza también aquí.
+- **Mark** (SPEC 50): a T monogram on a 64 × 64 grid. The stem is two rising
+  bars, like a chart; the taller one holds the crossbar. Two paths, without
+  box or background. Versions: **ink** (`mark.svg`, the light foreground
+  `#151820`; in the UI, `currentColor`) and **color** (`mark-color.svg`, the
+  same T in `#059669`). `app/icon.svg` comes from `mark-color.svg`.
+- **Wordmark**: "Tesoro" in our own paths, based on Inter Bold with a
+  geometric sans-serif T and hand-corrected spacing. It doesn't depend on the
+  UI font.
+- **Brand color**: in the UI, `--brand` (emerald-500, `#10b981`), the same in
+  light and dark. Generated assets use the script's `BRAND_HEX` (`#059669`,
+  emerald-600), which gives ≥ 3:1 on white and on dark; SPEC 51 refines both.
+  For small text the `text-brand` utility is used (`--brand` mixed with the
+  foreground), which passes AA contrast in light and dark.
+- **UI primary** (`--primary`), depending on where you are:
+  - **Neutral** outside the workspaces (landing, auth, legal, account and
+    Empresa's empty state): near black in light, near white in dark.
+  - **Emerald** on `/dashboard/personal/**` (emerald-600 in light, a less
+    saturated emerald in dark, `oklch(70% .15 162.5)`).
+  - **Orange** on `/dashboard/business/[id]/**` (orange-600 in light, a less
+    saturated orange in dark, `oklch(72% .18 48)`).
+  - On emerald and orange the text is dark: white doesn't pass AA.
+  - The route decides it: `WorkspaceThemeRoot` (the dashboard layout) sets a
+    `data-workspace` marker and `globals.css` changes the primary with
+    `:has()`. No component receives a color through props.
+  - Base UI overlays (dialogs, menus, sheets) mount inside that container
+    (`PortalContainerProvider`), so they also take the primary.
+- **Neutrals**: bluish blacks and grays (background, surface, borders, text
+  and muted text), with AA in light and dark. In light, white borderless
+  cards on a soft gray, with a two-layer shadow (`--surface-shadow`,
+  `--overlay-shadow`). In dark, a deeper and neutral background
+  (≈ `#07080a`, the same hue as light), more separated surface levels and
+  elevation from a 1 px top highlight plus a diffuse shadow, without
+  borders.
+- **`Logo` component** (`src/components/brand/logo.tsx`): mark and wordmark
+  inline as paths, with a mark-only variant (`variant="mark"`), `default`
+  and `lg` sizes, and `tone` (`"ink"` by default, `"color"`). If `mark.svg`
+  changes, it's updated here too.
 
 ### Assets
 
-`pnpm brand:assets` (`scripts/generate-brand-assets.mjs`, con sharp) genera
-desde los SVG fuente de `assets/brand/`:
+`pnpm brand:assets` (`scripts/generate-brand-assets.mjs`, with sharp)
+generates from the source SVGs in `assets/brand/`:
 
-| Archivo                              | Fuente                        | Tamaño     |
-| ------------------------------------ | ----------------------------- | ---------- |
-| `public/opengraph-image.png`         | `opengraph.svg`               | 1200×630   |
-| `public/brand/logo.png`              | `logo.svg`                    | 512×512    |
-| `public/apple-touch-icon.png`        | `mark-color.svg` sobre blanco | 180×180    |
-| `public/icons/icon-192.png`          | `mark-color.svg` sobre blanco | 192×192    |
-| `public/icons/icon-512.png`          | `mark-color.svg` sobre blanco | 512×512    |
-| `public/icons/icon-maskable-512.png` | `mark-color.svg` al 80 %      | 512×512    |
-| `app/favicon.ico`                    | `mark-color.svg`              | 16, 32, 48 |
-| `app/icon.svg`                       | `mark-color.svg`              | 64×64      |
-| `workbook/logo-data.ts` (Excel)      | `mark-color.svg`              | 128×128    |
-| `pdf/brand-data.ts` (PDF)            | `mark-color.svg`              | SVG        |
+| File                                 | Source                    | Size       |
+| ------------------------------------ | ------------------------- | ---------- |
+| `public/opengraph-image.png`         | `opengraph.svg`           | 1200×630   |
+| `public/brand/logo.png`              | `logo.svg`                | 512×512    |
+| `public/apple-touch-icon.png`        | `mark-color.svg` on white | 180×180    |
+| `public/icons/icon-192.png`          | `mark-color.svg` on white | 192×192    |
+| `public/icons/icon-512.png`          | `mark-color.svg` on white | 512×512    |
+| `public/icons/icon-maskable-512.png` | `mark-color.svg` at 80 %  | 512×512    |
+| `app/favicon.ico`                    | `mark-color.svg`          | 16, 32, 48 |
+| `app/icon.svg`                       | `mark-color.svg`          | 64×64      |
+| `workbook/logo-data.ts` (Excel)      | `mark-color.svg`          | 128×128    |
+| `pdf/brand-data.ts` (PDF)            | `mark-color.svg`          | SVG        |
 
-- El color de marca de toda la salida es `BRAND_HEX` del script: los SVG
-  fuente se dibujan con `SOURCE_BRAND_HEX` y el script lo cambia al generar.
-  Los íconos que no admiten transparencia van sobre `ICON_BACKGROUND`
-  (blanco).
+- The brand color of all output is the script's `BRAND_HEX`: the source SVGs
+  are drawn with `SOURCE_BRAND_HEX` and the script swaps it when generating.
+  Icons that don't support transparency go on `ICON_BACKGROUND` (white).
+- The texts in `logo.svg` and `opengraph.svg` are converted to outlines, so
+  rasterizing doesn't depend on system fonts.
+- The `.ico` is built in the script with embedded PNGs, without extra
+  dependencies.
+- The output is committed; CI doesn't run the script. It's deterministic:
+  running it twice gives the same bytes.
 
-- Los textos de `logo.svg` y `opengraph.svg` van convertidos a trazos, así el
-  rasterizado no depende de las fuentes del sistema.
-- El `.ico` se arma en el script con PNG embebidos, sin dependencias extra.
-- La salida se commitea; el CI no corre el script. Es determinista: correrlo
-  dos veces da los mismos bytes.
+## Authentication
 
-## Autenticación
+Supabase Auth with three methods:
 
-Supabase Auth con tres métodos:
+- **Email and password**: sign-up with name, email and password (at least 8
+  characters). Confirming the email isn't required (see below).
+- **Google** and **GitHub** (OAuth), with the callback at `/auth/callback`.
+  The name and avatar come from the provider.
 
-- **Email y contraseña**: registro con nombre, email y contraseña (mínimo 8
-  caracteres). No se pide confirmar el email (ver abajo).
-- **Google** y **GitHub** (OAuth), con callback en `/auth/callback`. El nombre
-  y el avatar salen del proveedor.
+On sign-up, by any method, the user automatically gets their profile and
+their _Personal_ workspace. Someone who already has a session and goes to
+`/sign-in` or `/sign-up` goes straight to the dashboard; someone without one
+who goes to the dashboard is sent to `/sign-in?next=<route>` and returns to
+that route after signing in.
 
-Al registrarse, por cualquier método, el usuario recibe automáticamente su
-perfil y su espacio _Personal_. Quien ya tiene sesión y entra a `/sign-in` o
-`/sign-up` va directo al dashboard; quien no la tiene y entra al dashboard va a
-`/sign-in?next=<ruta>` y vuelve a esa ruta al iniciar sesión.
+**No email for now**: Tesoro doesn't send email (sign-up confirmation,
+password reset or email change). They were removed while an email service of
+our own is chosen, and the Supabase project must have _Confirm email_ off.
+The account's email shows in Profile, read-only.
 
-**Sin correos por ahora**: Tesoro no envía emails (confirmación de registro,
-recuperar contraseña ni cambio de email). Se quitaron mientras se elige un
-servicio de correo propio, y el proyecto de Supabase debe tener _Confirm email_
-apagado. El email de la cuenta se ve en Perfil, solo lectura.
+Password reset, email confirmation, email change and magic link are left for
+a future spec.
 
-Queda para un spec futuro recuperar contraseña, confirmar email, cambiar email y el magic link.
+## Data model
 
-## Modelo de datos
+Migrations live in `supabase/migrations/`. Every table with user data has
+RLS.
 
-Las migraciones viven en `supabase/migrations/`. Toda tabla con datos de
-usuario tiene RLS.
+| Table                       | What it stores                                                                                                                                                                                                    | RLS (client)                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `profiles`                  | One profile per user: `full_name`, `avatar_url`, `currency` (COP by default), `hide_amounts` (SPEC 22)                                                                                                            | `select` and `update` of one's own profile          |
+| `workspaces`                | The user's workspaces: `type` (`personal` / `business`), `name` and `deletion_requested_at` (Empresa only)                                                                                                        | `select`; Empresa `insert` and `update (name)`      |
+| `business_profiles`         | A business's data, 1:1 with its workspace: `tax_id` (optional NIT) and `sector`                                                                                                                                   | `select`, `insert`, `update`                        |
+| `categories`                | Income or expense categories: system ones (`workspace_id` null) or the user's own, with `scope` (`personal` / `business`)                                                                                         | `select`, `insert` and `update`                     |
+| `transactions`              | Movements: `type`, `amount`, `occurred_on`, `category_id`, `description`, `note`, `occurred_time` and `day_position` (SPEC 19), optional `account_id` and, in Empresa, `counterparty` and `invoice_ref`           | `select`, `insert`, `update`, `delete`              |
+| `accounts`                  | Accounts and payment methods: `name` (unique per workspace), `kind` (`cash` / `bank` / `wallet` / `other`), `icon`, `color`, `opening_balance`, `opening_balance_on`, `archived_at`                               | `select`, `insert`, `update`                        |
+| `transfers`                 | Transfers between one's own accounts: `from_account_id`, `to_account_id` (different), `amount` > 0, `occurred_on`, `note`                                                                                         | `select`, `insert`, `update`, `delete`              |
+| `account_adjustments`       | Balance adjustments from "Actualizar saldo": `account_id`, `amount` ≠ 0 (> 0 raises the balance), `occurred_on`, `note`                                                                                           | `select`, `insert`, `update`, `delete`              |
+| `recurring_expenses`        | Recurring expenses: `name`, `amount`, `category_id`, `frequency`, payment day and month, validity, `is_active`                                                                                                    | `select`, `insert`, `update`, `delete`              |
+| `recurring_incomes`         | Recurring incomes (SPEC 30, Personal only): `name`, `amount`, `category_id`, optional `account_id`, `frequency`, payment days and month, validity, `is_active`                                                    | `select`, `insert`, `update`, `delete`              |
+| `budgets`                   | Budget per expense category and month (`month` = first day), unique per category and month                                                                                                                        | `select`, `insert`, `update`, `delete`              |
+| `savings_goals`             | Savings goals: `name`, `target_amount`, optional `target_date`, `icon`, `color`, `status`                                                                                                                         | `select`, `insert`, `update`                        |
+| `goal_contributions`        | Contributions (`amount` > 0) and withdrawals (`amount` < 0) of a goal, with `occurred_on` and `note`                                                                                                              | `select`, `insert`, `update`, `delete`              |
+| `dismissed_recommendations` | Hidden recommendations: `rule`, `entity_key` and the `month` they were hidden, unique on all three                                                                                                                | `select`, `insert`, `delete`                        |
+| `tutorial_progress`         | Completed guided tutorials (SPEC 27): one row per `user_id` and `section`, with `completed_at`. No row = pending                                                                                                  | `select`, `insert`, `update`, `delete` of one's own |
+| `imports`                   | Imports: `target`, `filename`, `sheets`, `status` (`completed` / `undone`), `stats`, `undone_at`. Imported rows carry `import_id` in `transactions`, `recurring_expenses`, `debt_entries` or `goal_contributions` | `select` (only the RPCs write)                      |
 
-| Tabla                       | Qué guarda                                                                                                                                                                                                                               | RLS (cliente)                                             |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `profiles`                  | Un perfil por usuario: `full_name`, `avatar_url`, `currency` (COP por defecto), `hide_amounts` (SPEC 22)                                                                                                                                 | `select` y `update` del propio perfil                     |
-| `workspaces`                | Espacios del usuario: `type` (`personal` / `business`), `name` y `deletion_requested_at` (solo Empresa)                                                                                                                                  | `select`; `insert` y `update (name)` de Empresa           |
-| `business_profiles`         | Datos de una empresa, 1:1 con su espacio: `tax_id` (NIT opcional) y `sector`                                                                                                                                                             | `select`, `insert`, `update`                              |
-| `categories`                | Categorías de ingreso o gasto: del sistema (`workspace_id` null) o propias, con `scope` (`personal` / `business`)                                                                                                                        | `select`, `insert` y `update`                             |
-| `transactions`              | Movimientos: `type`, `amount`, `occurred_on`, `category_id`, `description`, `note`, `occurred_time` y `day_position` (SPEC 19), `account_id` opcional y, en Empresa, `counterparty` e `invoice_ref`                                      | `select`, `insert`, `update`, `delete`                    |
-| `accounts`                  | Cuentas y métodos de pago: `name` (único por espacio), `kind` (`cash` / `bank` / `wallet` / `other`), `icon`, `color`, `opening_balance`, `opening_balance_on`, `archived_at`                                                            | `select`, `insert`, `update`                              |
-| `transfers`                 | Traspasos entre cuentas propias: `from_account_id`, `to_account_id` (distintas), `amount` > 0, `occurred_on`, `note`                                                                                                                     | `select`, `insert`, `update`, `delete`                    |
-| `account_adjustments`       | Ajustes de saldo de "Actualizar saldo": `account_id`, `amount` ≠ 0 (> 0 sube el saldo), `occurred_on`, `note`                                                                                                                            | `select`, `insert`, `update`, `delete`                    |
-| `recurring_expenses`        | Gastos fijos: `name`, `amount`, `category_id`, `frequency`, día y mes de pago, vigencia, `is_active`                                                                                                                                     | `select`, `insert`, `update`, `delete`                    |
-| `recurring_incomes`         | Ingresos fijos (SPEC 30, solo Personal): `name`, `amount`, `category_id`, `account_id` opcional, `frequency`, días y mes de pago, vigencia, `is_active`                                                                                  | `select`, `insert`, `update`, `delete`                    |
-| `budgets`                   | Presupuesto por categoría de gasto y mes (`month` = primer día), único por categoría y mes                                                                                                                                               | `select`, `insert`, `update`, `delete`                    |
-| `savings_goals`             | Metas de ahorro: `name`, `target_amount`, `target_date` opcional, `icon`, `color`, `status`                                                                                                                                              | `select`, `insert`, `update`                              |
-| `goal_contributions`        | Aportes (`amount` > 0) y retiros (`amount` < 0) de una meta, con `occurred_on` y `note`                                                                                                                                                  | `select`, `insert`, `update`, `delete`                    |
-| `dismissed_recommendations` | Recomendaciones ocultas: `rule`, `entity_key` y `month` en que se ocultaron, únicas por los tres                                                                                                                                         | `select`, `insert`, `delete`                              |
-| `tutorial_progress`         | Tutoriales guiados completados (SPEC 27): una fila por `user_id` y `section`, con `completed_at`. Sin fila = pendiente                                                                                                                   | `select`, `insert`, `update`, `delete` del propio usuario |
-| `imports`                   | Importaciones: `target` (destino), `filename`, `sheets`, `status` (`completed` / `undone`), `stats`, `undone_at`. Las filas importadas llevan `import_id` en `transactions`, `recurring_expenses`, `debt_entries` o `goal_contributions` | `select` (solo escriben las RPC)                          |
+- Each user has **a single** Personal workspace (partial unique index) and
+  up to `business_workspace_limit()` businesses (1 today).
+- The `on_auth_user_created` trigger (function `handle_new_user`,
+  `security definer`) creates the profile and the Personal workspace on
+  insert into `auth.users`. That's why the client has no `insert` or
+  `delete` policies.
+- Each module's data (movements, goals, debts…) hangs from `workspace_id`.
+  Its RLS policies use the `is_workspace_owner(workspace_id)` function
+  (`security invoker`), and the reusable `set_updated_at()` trigger keeps
+  `updated_at`. (Since SPEC 56a, policies use the set functions; see
+  `CLAUDE.md`.)
+- The write policies for movements, categories, accounts, transfers,
+  adjustments and `business_profiles` use
+  `is_workspace_writable(workspace_id)`: owner **and** no deletion mark. See
+  [Empresa workspace](#empresa-workspace-1).
 
-- Cada usuario tiene **un solo** espacio Personal (índice único parcial) y
-  hasta `business_workspace_limit()` empresas (hoy 1).
-- El trigger `on_auth_user_created` (función `handle_new_user`, `security
-definer`) crea el perfil y el espacio Personal al insertar en
-  `auth.users`. Por eso el cliente no tiene políticas de `insert` ni `delete`.
-- Los datos de cada módulo (movimientos, metas, deudas…) cuelgan de
-  `workspace_id`. Sus políticas RLS usan la función
-  `is_workspace_owner(workspace_id)` (`security invoker`), y el trigger
-  reutilizable `set_updated_at()` mantiene `updated_at`.
-- Las políticas de escritura de movimientos, categorías, cuentas, traspasos,
-  ajustes y `business_profiles` usan `is_workspace_writable(workspace_id)`:
-  dueño **y** sin marca de borrado. Ver [Espacio Empresa](#espacio-empresa-1).
+## Account, privacy and hiding figures (SPEC 22)
 
-## Cuenta, privacidad y ocultar cifras (SPEC 22)
+`/dashboard/account` is split into sections with an inner aside
+(`SITE.account.sections`; adding one is a line there plus its route):
 
-`/dashboard/account` se divide en secciones con un aside interno
-(`SITE.account.sections`; añadir una es una línea ahí y su ruta):
+| Section     | Route                            | Content                                   |
+| ----------- | -------------------------------- | ----------------------------------------- |
+| General     | `/dashboard/account/general`     | Profile, avatar and email (read-only)     |
+| Security    | `/dashboard/account/security`    | Password and danger zone (delete account) |
+| Privacy     | `/dashboard/account/privacy`     | Hide figures switch                       |
+| Preferences | `/dashboard/account/preferences` | Currency and tutorials (SPEC 27)          |
 
-| Sección      | Ruta                             | Contenido                                    |
-| ------------ | -------------------------------- | -------------------------------------------- |
-| General      | `/dashboard/account/general`     | Perfil, avatar y email (solo lectura)        |
-| Seguridad    | `/dashboard/account/security`    | Contraseña y zona de peligro (borrar cuenta) |
-| Privacidad   | `/dashboard/account/privacy`     | Interruptor de ocultar cifras                |
-| Preferencias | `/dashboard/account/preferences` | Moneda y tutoriales (SPEC 27)                |
+**Hide figures**: an eye button in the header of the whole dashboard (and the
+Privacy switch, which shares its state) replaces balances and totals with
+`***`, to look at the app in public.
 
-**Ocultar cifras**: un botón de ojo en el header de todo el dashboard (y el
-interruptor de Privacidad, que comparte su estado) reemplaza saldos y totales
-por `***`, para mirar la app en público.
-
-- Se guarda en `profiles.hide_amounts` (un solo valor por usuario): aplica a
-  Personal, a Empresa y a todos sus dispositivos. Se lee en el servidor, así
-  que el primer render ya sale oculto.
-- **Se oculta**: saldos de cuentas, patrimonio, deuda total, KPIs, totales de
-  Resumen, Reportes, Flujo de caja, Presupuestos, Metas y Deudas, y los
-  valores de las gráficas (etiquetas, ejes, tooltips y su tabla para lectores
-  de pantalla).
-- **Se ve siempre**: el monto de cada fila de Movimientos, los diálogos y
-  formularios de edición, y los montos individuales de Gastos fijos, aportes,
-  entradas y pagos de deuda.
-- La máscara no deja pasar el número al DOM ni al lector de pantalla
+- It's stored in `profiles.hide_amounts` (a single value per user): it
+  applies to Personal, to Empresa and to all their devices. It's read on the
+  server, so the first render already comes out hidden.
+- **Hidden**: account balances, net worth, total debt, KPIs, totals in
+  Summary, Reports, Cash flow, Budgets, Goals and Debts, and chart values
+  (labels, axes, tooltips and their screen reader table).
+- **Always visible**: each Movements row's amount, edit dialogs and forms,
+  and the individual amounts of Recurring expenses, contributions, entries
+  and debt payments.
+- The mask doesn't let the number reach the DOM or the screen reader
   (`aria-label="Monto oculto"`).
-- Las recomendaciones del score arman textos con montos en el servidor y aún
-  no respetan este ajuste.
+- The score's recommendations build texts with amounts on the server and
+  don't respect this setting yet.
 
-## Tutoriales guiados (SPEC 27)
+## Guided tutorials (SPEC 27)
 
-Cada sección de Personal tiene un recorrido paso a paso con
-[Driver.js](https://driverjs.com) que enseña lo que se puede hacer en ella.
+Each Personal section has a step-by-step tour with
+[Driver.js](https://driverjs.com) that teaches what can be done in it.
 
-| Sección         | Clave             | Ruta                                  |
+| Section         | Key               | Route                                 |
 | --------------- | ----------------- | ------------------------------------- |
-| Resumen         | `summary`         | `/dashboard/personal`                 |
-| Movimientos     | `transactions`    | `/dashboard/personal/transactions`    |
-| Cuentas         | `accounts`        | `/dashboard/personal/accounts`        |
-| Gastos fijos    | `recurring`       | `/dashboard/personal/recurring`       |
-| Presupuestos    | `budgets`         | `/dashboard/personal/budgets`         |
-| Metas           | `goals`           | `/dashboard/personal/goals`           |
-| Deudas          | `debts`           | `/dashboard/personal/debts`           |
-| Reportes        | `reports`         | `/dashboard/personal/reports`         |
-| Recomendaciones | `recommendations` | `/dashboard/personal/recommendations` |
+| Summary         | `summary`         | `/dashboard/personal`                 |
+| Movements       | `transactions`    | `/dashboard/personal/transactions`    |
+| Accounts        | `accounts`        | `/dashboard/personal/accounts`        |
+| Recurring exp.  | `recurring`       | `/dashboard/personal/recurring`       |
+| Budgets         | `budgets`         | `/dashboard/personal/budgets`         |
+| Goals           | `goals`           | `/dashboard/personal/goals`           |
+| Debts           | `debts`           | `/dashboard/personal/debts`           |
+| Reports         | `reports`         | `/dashboard/personal/reports`         |
+| Recommendations | `recommendations` | `/dashboard/personal/recommendations` |
 
-- **Arranque automático:** al entrar a una sección cuyo tutorial no está
-  completado, el recorrido arranca solo tras el primer render. Espera a que
-  no haya un diálogo u hoja abierta (por ejemplo, la hoja de acciones rápidas
-  que se autoabre en móvil) y a que la página termine de cargar.
-- **Terminar** (último paso) lo marca completado y no vuelve a arrancar solo.
-  **Cerrar a medias** (X, Escape o clic fuera) no lo marca: arranca de nuevo
-  en la próxima visita a esa sección.
-- **Repetir:** el botón `?` del header (solo en las 9 secciones) arranca el
-  tutorial de la sección actual aunque esté completado. En **Cuenta ›
-  Preferencias**, la tarjeta **Tutoriales** lista las 9 secciones con su
-  estado (Completado / Pendiente), **Ver de nuevo** (navega a la sección y lo
-  arranca) y **Reiniciar todos** (borra el progreso).
-- **Escritorio y móvil:** cada paso puede ser solo de escritorio o solo de
-  móvil (`< 768 px`). En móvil se resaltan la barra inferior, el botón `+` y
-  los filtros en hoja, no el aside.
-- Un paso cuyo elemento no está en pantalla (lista vacía, sin archivadas,
-  otra pestaña) se omite y el recorrido sigue.
-- **Accesibilidad:** foco atrapado en el popover, botones Anterior /
-  Siguiente / Terminar, contador "Paso 2 de 6" y Escape para cerrar. Con
-  `prefers-reduced-motion`, sin animación ni scroll suave.
-- **Progreso:** tabla `tutorial_progress`, una fila por sección completada
-  (sin fila = pendiente). Se lee en el layout del dashboard y llega por
-  contexto, sin consulta por página. Reiniciar es un `delete`. Al agregar
-  tutoriales de Empresa se amplía el `check` de `section` con una migración.
-- Driver.js se descarga solo al arrancar un tutorial; no está en el bundle
-  inicial del dashboard.
+- **Automatic start:** on entering a section whose tutorial isn't
+  completed, the tour starts by itself after the first render. It waits until
+  no dialog or sheet is open (for example, the quick actions sheet that
+  auto-opens on mobile) and until the page finishes loading.
+- **Finishing** (last step) marks it completed and it won't start by itself
+  again. **Closing halfway** (X, Escape or clicking outside) doesn't mark it:
+  it starts again on the next visit to that section.
+- **Repeat:** the header's `?` button (only on the 9 sections) starts the
+  current section's tutorial even if it's completed. In **Cuenta ›
+  Preferencias**, the **Tutoriales** card lists the 9 sections with their
+  status (Completado / Pendiente), **Ver de nuevo** (navigates to the section
+  and starts it) and **Reiniciar todos** (clears the progress).
+- **Desktop and mobile:** each step can be desktop-only or mobile-only
+  (`< 768 px`). On mobile the bottom bar, the `+` button and the sheet filters
+  are highlighted, not the aside.
+- A step whose element isn't on screen (empty list, no archived items,
+  another tab) is skipped and the tour continues.
+- **Accessibility:** focus trapped in the popover, Anterior / Siguiente /
+  Terminar buttons, a "Paso 2 de 6" counter and Escape to close. With
+  `prefers-reduced-motion`, no animation or smooth scrolling.
+- **Progress:** the `tutorial_progress` table, one row per completed section
+  (no row = pending). It's read in the dashboard layout and arrives through
+  context, without a per-page query. Resetting is a `delete`. When adding
+  Empresa tutorials, the `section` `check` is widened with a migration.
+- Driver.js is only downloaded when a tutorial starts; it isn't in the
+  dashboard's initial bundle.
 
 ## Dashboard
 
-Layout con **aside** de navegación. En la parte superior del aside hay un
-selector tipo tab para cambiar de espacio:
+A layout with a navigation **aside**. At the top of the aside there's a
+tab-style switcher to change workspace:
 
-- **Personal** (por defecto): siempre existe, con su estructura completa.
-- **Empresa**: si el usuario no tiene uno, el dashboard muestra un estado vacío
-  que lo invita a crear su espacio de empresa. Con una empresa,
-  `/dashboard/business` redirige a ella.
+- **Personal** (default): always exists, with its full structure.
+- **Empresa** (Business): if the user has none, the dashboard shows an empty
+  state inviting them to create their business workspace. With one business,
+  `/dashboard/business` redirects to it.
 
-Los espacios están definidos en `SITE.workspaces`.
+Workspaces are defined in `SITE.workspaces`.
 
-### Espacio Personal
+### Personal workspace
 
-- Resumen: balance, entradas vs. salidas del mes, score
-- Movimientos: entradas y salidas con categorías, más traspasos y ajustes
-- Cuentas: saldo de efectivo, bancos y billeteras
-- Presupuestos por categoría y gastos fijos
-- Metas de ahorro
-- Deudas
-- Reportes y gráficas
-- Recomendaciones
+- Summary: balance, money in vs. money out for the month, score
+- Movements: money in and out with categories, plus transfers and
+  adjustments
+- Accounts: balance of cash, banks and wallets
+- Budgets per category and recurring expenses
+- Savings goals
+- Debts
+- Reports and charts
+- Recommendations
 
-### Espacio Empresa
+### Empresa workspace
 
-- Resumen: entradas, salidas y utilidad del mes, más los últimos 5
-  movimientos
-- Movimientos: entradas y salidas, con cliente o proveedor y factura
-- Cuentas: las mismas de Personal, dentro de la empresa
-- Flujo de caja, Reportes y Recomendaciones (próximamente, SPEC 11)
-- Ajustes: nombre, NIT, sector y eliminar la empresa
+- Summary: the month's money in, money out and profit, plus the last 5
+  movements
+- Movements: money in and out, with customer or supplier and invoice
+- Accounts: the same as Personal, inside the business
+- Cash flow, Reports and Recommendations (SPEC 11)
+- Settings: name, NIT, sector and delete the business
 
-### Llegar a cualquier acción (SPEC 51)
+### Reaching any action (SPEC 51)
 
-La meta: llegar a cualquier acción sin buscarla. Hay cuatro caminos y todos
-leen la misma lista de acciones del espacio activo.
+The goal: reach any action without searching for it. There are four paths
+and all of them read the same list of actions for the active workspace.
 
-- **Un clic desde el header:** "Registrar movimiento" y "Más" (traspaso,
-  pagar deuda, aportar a meta, cobro de Me deben, importar, categorías,
-  verificar, tema y ocultar cifras). Empresa no tiene deudas, metas ni
-  importación. En el teléfono, la hoja de acciones rápidas muestra la misma
-  lista.
-- **Una búsqueda: paleta de comandos.** Se abre con ⌘K / Ctrl+K, con
-  "Buscar o ejecutar" del header o desde la hoja del teléfono. Tiene tres
-  grupos:
-  - **Acciones**: la lista de arriba, con su atajo a la derecha;
-  - **Ir a**: todas las pantallas del espacio activo y las de Cuenta, con su
-    atajo G + letra;
-  - **Tus datos**: cuentas, deudas y metas activas del espacio, por nombre.
-    Se cargan la primera vez que se abre la paleta (con RLS, solo las del
-    espacio y del usuario) y quedan en memoria hasta cambiar de espacio.
-    Elegir una deuda o meta abre su panel de detalle; una cuenta lleva a
-    Cuentas.
-- **Un atajo de teclado:**
-  - `⌘K` / `Ctrl+K`: paleta;
-  - `N`: nuevo movimiento; `T`: traspaso; `?`: hoja con todos los atajos;
-  - `G` y luego una letra (máximo 1 s entre teclas) va a una pantalla.
+- **One click from the header:** "Registrar movimiento" and "Más" (transfer,
+  pay a debt, contribute to a goal, collect a receivable, import,
+  categories, verify, theme and hide figures). Empresa has no debts, goals or
+  import. On phones, the quick actions sheet shows the same list.
+- **One search: the command palette.** It opens with ⌘K / Ctrl+K, with the
+  header's "Buscar o ejecutar" or from the phone's sheet. It has three
+  groups:
+  - **Acciones** (actions): the list above, with its shortcut on the right;
+  - **Ir a** (go to): every screen of the active workspace and of Account,
+    with its G + letter shortcut;
+  - **Tus datos** (your data): the workspace's active accounts, debts and
+    goals, by name. They're loaded the first time the palette opens (with
+    RLS, only the workspace's and the user's) and stay in memory until the
+    workspace changes. Choosing a debt or goal opens its detail panel; an
+    account goes to Accounts.
+- **A keyboard shortcut:**
+  - `⌘K` / `Ctrl+K`: palette;
+  - `N`: new movement; `T`: transfer; `?`: sheet with every shortcut;
+  - `G` and then a letter (at most 1 s between keys) goes to a screen.
     Personal: `R` Resumen, `M` Movimientos, `C` Cuentas, `I` Ingresos fijos,
     `F` Gastos fijos, `P` Presupuestos, `E` Metas, `D` Deudas, `O` Reportes,
     `S` Recomendaciones. Empresa: `R` Resumen, `M` Movimientos, `C` Cuentas,
-    `F` Flujo de caja, `A` Ajustes.
-  - No se disparan escribiendo en un campo ni con un diálogo, panel o menú
-    abierto. Se apagan en **Cuenta → Preferencias → Atajos de teclado**
-    (por navegador, cookie `tesoro-shortcuts`); `⌘K` / `Ctrl+K` sigue
-    activo. Pedido por WCAG 2.1.4.
-- **Un clic derecho desde una fila:** el menú contextual muestra las mismas
-  acciones que el botón ⋯ de la fila; en pantalla táctil, con una pulsación
-  de 500 ms. Las pantallas lo adoptan al migrarse a shadcn (SPEC 52 y 53).
-
-Fuera de alcance por ahora: buscar movimientos sueltos en la paleta y atajos
-configurables por el usuario.
-
-## Movimientos y categorías
-
-Página `/dashboard/personal/transactions`. Los movimientos son la materia prima
-de gráficas, presupuestos, metas, deudas y score.
-
-### Vocabulario (SPEC 47)
-
-Un solo vocabulario en Personal y Empresa: **Entrada** (dinero que llega) y
-**Salida** (dinero que sale), más **Traspaso** entre cuentas propias. En la
-base de datos siguen siendo `income` y `expense`. No cambian **Gasto fijo** e
-**Ingreso fijo** (módulos y entidades), los tipos **Pago** y **Abono** de una
-deuda ni los textos de pagar algo concreto ("Pago de tarjeta", "Día de
-pago", pagar un gasto fijo). Los botones genéricos dicen **Registrar
-movimiento**. El MCP sigue con income/expense e ingreso/gasto. Cada campo de
-formulario lleva un (?) con su ayuda (`FIELD_HELP`, ver `docs/ui.md`).
-
-### Movimientos
-
-- Tipo (`income` / `expense`), monto, fecha, categoría, descripción (1 a 120
-  caracteres) y nota opcional (hasta 500).
-- Montos en `numeric(14, 2)`, mayores que 0 y hasta 999.999.999.999,99. La UI
-  de COP los muestra sin decimales con `Intl.NumberFormat("es-CO")`, y el
-  formulario acepta el formato `1.500.000` o `1500000,50`.
-- Fechas `date`. Se permiten fechas futuras. "Hoy" y "mes actual" se
-  calculan siempre en `America/Bogota`. La hora es opcional (ver "Hora, orden
-  del día y Verificar").
-- Se crean y editan en un diálogo, y se eliminan con confirmación. Al editar se
-  puede cambiar el tipo; eso limpia la categoría.
-- El botón "Registrar movimiento" del header abre el mismo diálogo desde
-  cualquier página del espacio, y **Movimiento rápido** de la hoja **+** del
-  teléfono abre el mismo (SPEC 30). En Personal, al registrar, los tabs son
-  **Salida**, **Entrada**, **Traspaso**, **Gasto fijo**, **Deuda** (pagos y
-  avances), **Me deben** (cobros, SPEC 39) y **Meta** (aportes y retiros),
-  en ese orden (SPEC 41: el gasto fijo se registra más que la deuda). En
-  Empresa:
-  **Entrada**, **Salida** y **Traspaso**. Traspaso solo aparece con dos
-  cuentas o más. El tab Entrada de Personal empieza con el select
-  [Ingreso fijo](#select-ingreso-fijo). Aporte a meta sigue también en el
-  menú Más, igual que **Cobro de Me deben**, que abre el diálogo en el tab
-  **Me deben**.
-- El menú **Más** del header, en Personal y Empresa, abre **Categorías** y
-  **Verificar movimientos** desde cualquier página, aunque el espacio aún no
-  tenga movimientos.
-- Todo select de Categoría o Cuenta termina con **+ Crear categoría** /
-  **+ Crear cuenta**: crea sin salir del formulario y deja la nueva elegida.
-  La categoría nueva toma el tipo del formulario.
-
-### Movimientos vinculados (SPEC 26)
-
-Todo movimiento que viene de una deuda, una meta o un gasto fijo se edita y
-elimina desde Movimientos (escritorio y móvil). Cada fila abre el diálogo de
-su origen, que valida igual que al registrar y recalcula el saldo:
-
-| Fila en Movimientos                  | Editar abre                          | Eliminar                                              |
-| ------------------------------------ | ------------------------------------ | ----------------------------------------------------- |
-| Pago, abono o avance de tarjeta      | Diálogo del pago o avance            | `deleteEntry`                                         |
-| Aporte o retiro de meta (gris)       | Diálogo del aporte                   | `deleteContribution`                                  |
-| Pago de préstamo o cobro de Me deben | Diálogo del pago (el abono manda)    | `deleteEntry`: borra abono y movimiento               |
-| Ingreso de un avance (SPEC 36)       | Diálogo del avance (el avance manda) | `deleteEntry`: borra avance e ingreso                 |
-| Pago de gasto fijo                   | Diálogo del movimiento (tipo fijo)   | `deleteTransaction`: la ocurrencia vuelve a pendiente |
-| Ingreso o gasto suelto               | Diálogo del movimiento               | `deleteTransaction`                                   |
-
-- No se cambia la deuda, la meta ni el gasto fijo de un pago: se elimina y se
-  registra de nuevo. Las cuotas de manejo no aparecen en Movimientos.
-- Un monto que deja la deuda en negativo se rechaza con el error en el campo.
-- Un movimiento con abono enlazado solo se edita desde el diálogo del pago:
-  `updateTransaction` y `deleteTransaction` responden "Este movimiento es un
-  pago de deuda: edítalo desde su diálogo de pago".
-- La migración `realign_debt_entries_with_transactions` alinea con su
-  movimiento (monto, fecha y hora) los abonos que quedaron desfasados antes de
-  SPEC 26. Los que violan un trigger se reportan y quedan igual.
-- Una fila que no se puede arrastrar (sola en su día o con búsqueda) no se
-  registra en dnd-kit: deshabilitada, recibía `aria-disabled` y la tabla de
-  entonces le quitaba los clics, así que su menú no abría.
-
-### Duplicar movimientos (SPEC 49)
-
-**Duplicar** abre el diálogo de **crear** prellenado con los datos de un
-movimiento. No escribe nada: el usuario revisa, cambia lo que quiera y
-guarda con el mismo flujo, validaciones y toast que al crear. Cancelar no
-crea nada y el original no cambia.
-
-- **Se copia:** tipo, monto, categoría, cuenta, descripción, nota y
-  contraparte (Empresa). En deudas, además, el tipo (pago, abono, compra,
-  avance o cuota de manejo) y las cuotas de una compra o avance.
-- **No se copia:** la fecha (va hoy), la hora (vacía), el n.º de factura
-  (vacío) y el orden dentro del día. En deudas tampoco la categoría: crear
-  asigna la de siempre.
-- **Cuenta o categoría archivada:** el campo queda vacío y el usuario elige
-  otra (`activeAccountId`).
-- **Nunca se paga dos veces el mismo periodo:**
-
-  | Original                   | El duplicado                                                                                          |
-  | -------------------------- | ----------------------------------------------------------------------------------------------------- |
-  | Pago de gasto fijo         | Paga la primera ocurrencia sin pagar posterior a la del original (`nextUnpaidOccurrence`)             |
-  | Cobro de ingreso fijo      | Lleva el mismo ingreso fijo y se reparte con la regla de SPEC 38 (periodo abierto más antiguo)        |
-  | Cobro de Me deben mensual  | Abre **Una cuota** con la cuota pendiente siguiente a la última que cubrió (`nextPendingInstallment`) |
-  | Pago de préstamo o tarjeta | Pago nuevo de la misma deuda; con la cuota del ciclo cubierta, un aviso que no bloquea                |
-
-  En gasto fijo e ingreso fijo la descripción nombra el periodo que se paga
-  ("Pago Arriendo · diciembre"), no el del original. El Me deben prellena el
-  monto con lo que le falta a esa cuota.
-
-- **Sin periodo pendiente** (el fijo terminó, todo está cubierto o el Me
-  deben no tiene cuotas): en el Sheet Duplicar no aparece; en Movimientos la
-  acción responde con un toast y no abre el diálogo. El periodo destino de
-  Movimientos se resuelve en el servidor (`loadTransactionDuplicate`,
-  `loadReceivableDuplicate`); los pagos de deuda se leen con
-  `loadDebtEntryEditor(id, { cycle: true })`.
-- **No aparece:** en ajustes de cuenta o de deuda (se corrigen con
-  **Actualizar saldo**), en deudas o metas que no están activas y en espacios
-  marcados para borrar.
-
-### Fecha, descripción y cuenta al pagar (SPEC 41)
-
-Aplica al pagar un gasto fijo (tab Gasto fijo, **Marcar como pagado** de
-Próximos pagos y del Sheet), al recibir un ingreso fijo (**Recibir** y el
-select del tab Ingreso), al pagar una tarjeta o préstamo (tab Deuda, Sheet y
-**Más → Movimiento de deuda**) y al cobrar Me deben.
-
-- **Fecha:** hoy (`America/Bogota`), no el vencimiento. El pago real ocurre
-  hoy; la ocurrencia o cuota que se paga sigue siendo la elegida y guarda su
-  vencimiento aparte (`recurring_due_on`, asignaciones). Se puede cambiar.
-  Editar un pago guardado conserva su fecha.
-- **Descripción:** `{Verbo} {nombre} · {periodo}`, editable. En el pago de
-  una deuda y el cobro de Me deben, la **nota** del historial se prellena con
-  el mismo texto (en una tarjeta es el único texto del pago); una compra o
-  avance arranca sin nota. En gasto fijo e ingreso fijo la nota va vacía.
-  Verbo: **Pago** (gasto fijo y deuda), **Ingreso** (ingreso fijo) y
-  **Cobro** (Me deben). El periodo es el de la cuota que se paga, no el de
-  hoy, y sin año: la fecha del movimiento ya lo dice y el mes basta para
-  distinguir cada cuota (`src/libs/payment-description.ts`):
-
-  | Cuota                                    | Periodo                                                                       |
-  | ---------------------------------------- | ----------------------------------------------------------------------------- |
-  | Mensual                                  | `noviembre`                                                                   |
-  | Quincenal (día ≤ 15 / ≥ 16)              | `1.ª quincena de noviembre` / `2.ª quincena de noviembre`                     |
-  | Anual                                    | el mes de la cuota: `marzo`                                                   |
-  | Semanal, diaria o cada N días            | `8 nov`                                                                       |
-  | Varias cuotas                            | `septiembre a noviembre`, `noviembre a enero`, `1 a 29 nov`, `29 dic a 5 ene` |
-  | Sin frecuencia, cobro único, abono extra | sin periodo: `Pago {nombre}`                                                  |
-  - **Recibir** describe las ocurrencias abiertas hasta la fila; el select
-    del tab Ingreso, la más antigua abierta.
-  - **Me deben:** Una cuota usa su mes; Varios meses, el rango de la vista
-    previa; un cobro único, sin periodo.
-  - **Deuda:** el pago del ciclo usa el mes de la cuota vencida o de la
-    próxima sin cubrir; un abono extra o un ciclo ya cubierto, sin periodo.
-    Una tarjeta no crea movimiento, así que no lleva descripción.
-  - Si el usuario cambia la descripción, se guarda lo que escribió. Las RPC
-    `record_debt_payment` y `record_receivable_collection` reciben
-    `p_description` (null = texto de siempre).
-
-- **Cuenta por defecto:** gastos fijos y deudas tienen `account_id` opcional
-  ("Cuenta por defecto (opcional)", SPEC 48), igual que los ingresos
-  fijos. Al pagar se prellena si sigue activa; archivada no se prellena y
-  borrada queda en null (`on delete set null (account_id)`) sin borrar el
-  origen. Sin cuenta, el campo queda vacío.
-
-### Categorías
-
-- **Del sistema** (fijas, visibles para todos, no editables ni ocultables):
-  - Ingresos: Salario, Freelance, Otros ingresos.
-  - Gastos: Vivienda, Comida, Transporte, Salud, Educación, Ocio, Servicios,
-    Compras, Otros gastos.
-- **Propias** por espacio: crear, renombrar, cambiar icono y color, archivar y
-  restaurar, desde el Sheet "Categorías" del menú Más (o la hoja de acciones
-  rápidas en el teléfono). También se crean desde cualquier select de
-  Categoría. El tipo no cambia después de crearlas.
-- No se borran (FK `on delete restrict`, sin política `delete`): los
-  movimientos históricos nunca pierden su categoría.
-- Nombre único por espacio y tipo, sin distinguir mayúsculas.
-- Icono de un set curado (`CATEGORY_ICONS`) y color de una paleta fija
-  (`CATEGORY_COLORS`), guardados como claves.
-- Una categoría archivada no aparece al crear movimientos. Sus movimientos la
-  conservan, se puede guardar un movimiento que ya la tenía, y en el filtro
-  aparece al final como "(archivada)".
-- El trigger `check_transaction_category` garantiza en la BD que la categoría
-  tenga el mismo tipo que el movimiento y sea del sistema o del mismo espacio.
-
-### Hora, orden del día y Verificar
-
-Para que el historial de Tesoro se pueda cuadrar contra el extracto del banco
-(SPEC 19):
-
-- **Hora opcional (`occurred_time`, tipo `time`)** en movimientos, traspasos,
-  ajustes de cuenta, pagos y avances de deuda, ajustes de deuda y aportes o
-  retiros de meta.
-  - Es la hora local del usuario (`America/Bogota`), sin conversión de zona.
-  - Es informativa: no ordena, no filtra y no cambia ningún saldo. Sin hora, la
-    app se comporta igual que antes.
-  - Un gasto fijo pagado hereda la hora del movimiento que lo paga. Editar el
-    pago de un préstamo o una cuenta por cobrar copia la hora al movimiento
-    enlazado (trigger `sync_debt_entry_transaction`).
-  - No llevan hora los presupuestos, la plantilla del gasto fijo, las fechas
-    objetivo y de vencimiento, ni las filas del asistente de importación.
-  - Se muestra como `2:30 p. m.` donde se muestra la fecha del evento, solo si
-    existe.
-- **Orden manual dentro del día (`day_position`)**.
-  - Las filas de un mismo `occurred_on` se ordenan por `day_position`, luego
-    `created_at desc` e `id`. Una fila nueva entra con 0 y queda arriba de su
-    día.
-  - Cada fila lleva un asa de arrastre (⋮⋮) sutil, a la izquierda de la
-    fecha. Al arrastrar, una tarjeta con el texto de la fila sigue al puntero,
-    las filas se reordenan en vivo con animación, las del mismo día se resaltan
-    como zona de soltado y el resto se atenúa. Soltar sobre otro día no hace
-    nada y `Esc` cancela.
-  - Funciona con mouse, con el dedo (en el teléfono, manteniendo presionada el
-    asa un instante, así el scroll de la tabla sigue funcionando) y con teclado
-    (`Enter` o `Espacio` en el asa, flechas para mover, `Enter` para soltar,
-    `Esc` para cancelar). No hay botones de flechas.
-  - Mover nunca cambia la fecha y no existe la acción de mover a otro día. El
-    asa no aparece con la búsqueda de texto activa; con filtros de tipo,
-    categoría o cuenta sí.
-  - Se reordena toda la lista unificada: también traspasos, ajustes, pagos de
-    tarjeta, avances y aportes con cuenta.
-  - La RPC `move_ledger_entry` (`security invoker`) reasigna `1..n` a todo el
-    día del espacio en una sola transacción y rechaza filas de otro día. Cambiar
-    la fecha de una fila reinicia su `day_position` a 0 (trigger
-    `reset_day_position`).
-  - El arrastre usa [dnd-kit](https://dndkit.com) (`@dnd-kit/react`).
-- **Orden en los paneles laterales (SPEC 45).** El mismo arrastre (asa,
-  vista previa, resaltado y teclado) funciona en las listas de los paneles
-  de la derecha:
-  - **Deudas y Me deben**: el historial de la deuda se reordena dentro del
-    mismo día (`move_debt_entry`, solo filas de esa deuda).
-  - **Metas**: aportes y retiros del mismo día (`move_goal_contribution`).
-  - **Ingresos fijos**: los cobros del mismo día dentro de una ocurrencia
-    (son movimientos: `move_ledger_entry`).
-  - **Categorías**: las propias activas, dentro de su tipo
-    (`categories.position`, `move_category`). Los selects siguen ese orden;
-    una categoría nueva va al final y las del sistema no se reordenan.
-  - Estas RPC renumeran `1..n` solo el grupo de la lista: el orden relativo
-    de esas filas se respeta en Movimientos y el resto del día no cambia.
-  - Los **gastos fijos** no se reordenan: cada periodo tiene un solo pago y
-    su fecha la fija el calendario.
-- **Verificar movimientos.** El botón **Verificar** de la barra de Movimientos
-  abre una modal de solo lectura (hoja a pantalla completa en móvil) con todo el
-  historial, sin filtro mensual y con el mismo orden que la tabla.
-  - Carga de 50 en 50 con "Cargar más".
-  - En Personal tiene un selector de cuenta; con una cuenta elegida, un
-    traspaso muestra su signo respecto de esa cuenta.
-  - Cada fila lleva fecha y hora, cuenta, monto, descripción y nota. Flecha verde
-    ↑: entrada, avance de tarjeta y retiro de meta. Flecha roja ↓: salida, pago
-    de tarjeta y aporte a meta. Flecha gris ⇄: traspaso y ajuste.
-  - No marca filas como verificadas ni importa extractos.
-
-### Tabla, filtros y totales
-
-- Tabla paginada por URL, 20 por página, ordenada por `occurred_on desc,
-day_position asc, created_at desc, id`.
-- Totales (entradas, salidas y balance) de todo el periodo filtrado, calculados
-  en Postgres con la RPC `transaction_totals` (`security invoker`).
-- Filtros en la URL; cambiar uno vuelve a la página 1:
-
-| Parámetro  | Valores                         | Por defecto                    |
-| ---------- | ------------------------------- | ------------------------------ |
-| `month`    | `YYYY-MM` o `all`               | mes actual en `America/Bogota` |
-| `type`     | `income`, `expense`, `transfer` | sin filtro                     |
-| `category` | uuid                            | sin filtro                     |
-| `account`  | uuid o `none`                   | sin filtro                     |
-| `q`        | texto (descripción y nota)      | sin filtro                     |
-| `page`     | entero ≥ 1                      | `1`                            |
-
-- La búsqueda es `ilike` sobre descripción y nota, sin distinguir mayúsculas y
-  escapando `%` y `_`.
-- Estados vacíos: sin ningún movimiento, una invitación a registrar el primero;
-  con filtros sin resultados, "No hay movimientos con estos filtros" y un
-  enlace para limpiarlos (o ver todos los meses, si solo se filtra por mes).
-
-## Resumen y reportes
-
-Páginas `/dashboard/personal` (Resumen) y `/dashboard/personal/reports`
-(Reportes). Convierten los movimientos en tarjetas, gráficas y tablas.
-
-### Reglas de agregación
-
-- Todo total se calcula en Postgres con funciones RPC `security invoker`, que
-  respetan RLS. Con un espacio ajeno devuelven ceros o vacío, y `anon` no las
-  puede ejecutar.
-  - `monthly_totals(workspace, from, to)`: ingresos, gastos y número de
-    movimientos por mes. Rellena con ceros los meses sin movimientos.
-  - `category_totals(workspace, from, to, type)`: total y número de
-    movimientos por categoría en un rango de fechas inclusivo, ordenado por
-    total descendente. Incluye las categorías archivadas.
-  - `workspace_balance(workspace)`: ingresos menos gastos de toda la historia.
-- Mes calendario en `America/Bogota`. Los movimientos con fecha futura cuentan
-  en el mes de su fecha, igual que en Movimientos.
-- Colores: cada categoría usa en las gráficas el mismo color que su badge
-  (`CATEGORY_CHART_COLORS`, variables `--category-*`, al menos 3:1 contra la
-  superficie en claro y oscuro). Ingresos en emerald, gastos en rose y balance
-  en sky: `--income`, `--expense` y `--balance` dan al menos 4.5:1 como texto.
-  "Otras" usa el gris de texto secundario.
-- Cada gráfica tiene `aria-label`, una tabla `sr-only` con sus datos y tooltip
-  navegable con teclado.
-
-### Métricas del Resumen
-
-Siempre sobre el mes actual. "Anterior" es el mes anterior completo. El título
-de la página es el saludo del header ("Buenas tardes, Angel").
-
-| KPI              | Cálculo                                        | Badge de variación                        |
-| ---------------- | ---------------------------------------------- | ----------------------------------------- |
-| Ingresos del mes | Total del mes                                  | % vs. anterior; subir es bueno            |
-| Gastos del mes   | Total del mes                                  | % vs. anterior; subir es malo             |
-| Balance del mes  | Ingresos − gastos                              | % vs. anterior; subir es bueno            |
-| Saldo acumulado  | Ingresos − gastos de toda la historia, con (i) | % vs. el saldo al cierre del mes anterior |
-
-- Sin movimientos en el mes anterior, o con base 0, no hay badge. El color del
-  badge depende del significado, no del signo (`StatCard`, `docs/ui.md`).
-- Debajo, en orden:
-  1. Ingresos vs. gastos de los últimos 6 meses (incluido el actual), con el
-     balance de esos meses como cifra principal; al lado, la columna con
-     "Salud financiera" (score con (i), banda, variación y 3
-     recomendaciones) y "Saldo en cuentas" (total y las 4 cuentas de mayor
-     saldo).
-  2. Los últimos 5 movimientos, con enlace a Movimientos.
-  3. "Próximos pagos", "Presupuestos en riesgo", "Metas de ahorro" y "Deudas"
-     (con (i) en la utilización), dos por fila (ver
-     [Gastos fijos y presupuestos](#gastos-fijos-y-presupuestos)).
-- En SPEC 14 salieron del Resumen, por "claridad antes que cantidad":
-  - la dona por categoría (en Reportes quedan el top 5 y la tabla);
-  - la tasa de ahorro, que pasa a las KPI de Reportes;
-  - el gasto promedio diario, la proyección de gasto, la categoría de mayor
-    gasto y el conteo de movimientos del mes.
-
-### Periodos de Reportes
-
-Periodo y tipo viven en la URL, así un enlace se puede compartir y recargar:
-
-| Parámetro | Valores                                     | Por defecto              |
-| --------- | ------------------------------------------- | ------------------------ |
-| `period`  | `month`, `quarter`, `year`, `range`         | `month`                  |
-| `value`   | `YYYY-MM`, `YYYY-Qn` o `YYYY` según periodo | periodo actual en Bogotá |
-| `from`    | `YYYY-MM-DD` (solo `range`)                 | —                        |
-| `to`      | `YYYY-MM-DD` (solo `range`)                 | —                        |
-| `type`    | `expense`, `income`                         | `expense`                |
-
-- Cualquier valor inválido cae a su valor por defecto. Un rango con fechas
-  inválidas, `from > to` o más de 24 meses muestra un aviso y cae al mes
-  actual.
-- Arriba, 4 KPI del periodo con badge de variación contra el periodo anterior
-  equivalente (los N meses previos, o los mismos días antes en un rango):
-  ingresos, gastos, balance y tasa de ahorro (en Empresa, margen), esta con
-  su (i) y la variación en puntos.
-- La tendencia siempre agrupa por mes (barras de ingresos y gastos, línea de
-  balance) y no cambia con el tipo. Muestra al menos los 6 meses que terminan
-  en el periodo elegido, para que un mes o un trimestre no quede en 1–3
-  barras.
-- El toggle Gastos/Ingresos cambia el top 5 en barras horizontales y la
-  tabla resumen, lado a lado. Desde SPEC 14 no hay dona en Reportes: repetía
-  los mismos totales por categoría.
-- La tabla muestra por categoría el total, el % del total del tipo (redondeado
-  para que sume 100), el número de movimientos y el promedio por movimiento.
-  Cada fila abre Movimientos filtrado por categoría y tipo, en ese mes si el
-  periodo es un mes o en todos los meses si no.
-- Estados vacíos: sin ningún movimiento, una invitación a registrar el primero;
-  periodo sin movimientos, "No hay movimientos en este periodo"; tipo sin
-  datos, "No hay gastos/ingresos en este periodo".
-
-## Gastos fijos y presupuestos
-
-Son dos pantallas separadas, las dos de la planificación del mes: lo que se
-debe pagar y lo que se quiere gastar como máximo.
-
-- **Gastos fijos:** `/dashboard/personal/recurring`, con el parámetro `month`
-  (SPEC 37). Va primero en el aside.
-- **Presupuestos:** `/dashboard/personal/budgets`, con el parámetro `month`.
-- `/dashboard/personal/budgets?tab=recurring` redirige a Gastos fijos
-  (compatibilidad con enlaces antiguos).
-- **En el teléfono (`< 768 px`)** las dos comparten la entrada de la barra
-  inferior, que abre Gastos fijos, y un selector **Gastos fijos |
-  Presupuestos** arriba cambia de ruta. Desde 768 px el selector se oculta.
-
-| Parámetro | Valores   | Por defecto                    |
-| --------- | --------- | ------------------------------ |
-| `month`   | `YYYY-MM` | mes actual en `America/Bogota` |
-
-- En Presupuestos, un valor inválido cae a su valor por defecto. Todos los
-  meses, pasados y futuros, se pueden ver y editar.
-- En Gastos fijos, `month` va del mes del `starts_on` más antiguo de los
-  gastos fijos al mes actual. Un valor inválido, futuro o anterior cae al
-  límite más cercano.
-
-### Gastos fijos
-
-- Nombre (1 a 60 caracteres), monto (mismas reglas que movimientos), categoría
-  de gasto activa, frecuencia `monthly` o `yearly`, día de pago (1 a 31), mes
-  de pago (solo anuales), fecha de inicio y fecha de fin opcional (≥ inicio).
-- Se pueden pausar y reanudar. Uno pausado no aparece en Próximos pagos (de
-  ningún mes), en los atrasados ni en el comprometido de los presupuestos, y
-  su Sheet no lista periodos: la RPC solo calcula gastos activos.
-- Al eliminarlo, sus pagos se conservan en Movimientos con el enlace en `null`
-  (`on delete set null` + trigger `check_transaction_recurring`).
-- Las ocurrencias no se guardan: las calcula la RPC
-  `recurring_occurrences(workspace, from, to)` con su pago, si existe.
-
-Reglas de vencimiento:
-
-| Frecuencia | Vencimiento                                   | Ejemplo                                       |
-| ---------- | --------------------------------------------- | --------------------------------------------- |
-| `monthly`  | `day_of_month` de cada mes                    | día 31 en noviembre → 30 de noviembre         |
-| `yearly`   | `day_of_month` de `month_of_year` de cada año | 29 de febrero en 2027 → 28 de febrero de 2027 |
-
-- Si el día no existe en el mes, el vencimiento cae en el último día del mes.
-- La primera ocurrencia es el primer vencimiento ≥ `starts_on` y la última, el
-  último ≤ `ends_on`.
-
-Estado de una ocurrencia (fechas en `America/Bogota`):
-
-| Estado   | Condición                  | Color  |
-| -------- | -------------------------- | ------ |
-| Pagado   | tiene movimiento enlazado  | verde  |
-| Atrasado | pendiente y `due_on < hoy` | rojo   |
-| Hoy      | pendiente y `due_on = hoy` | ámbar  |
-| Próximo  | pendiente y `due_on > hoy` | neutro |
-
-- **Próximos pagos** tiene un navegador de mes (`‹ mes ›`, `?month`). El
-  siguiente se deshabilita en el mes actual y el anterior en el mes del
-  gasto fijo más antiguo. En otro mes, el título dice "Pagos de <mes>".
-  - **Mes actual:** todas sus ocurrencias y todas las impagas anteriores,
-    desde el inicio de cada gasto (sin tope de meses), en orden de
-    vencimiento.
-  - **Mes anterior:** todas sus ocurrencias, pagadas (con "Pagado el
-    <fecha>" y el monto pagado) e impagas (**Atrasado**).
-  - Arriba de la lista, "Pagado $ X de $ Y": lo pagado y lo esperado de las
-    ocurrencias que vencen en el mes elegido (los atrasados de meses
-    anteriores no cuentan en el mes actual).
-  - Un mes pasado sin ocurrencias dice "Sin pagos en este mes".
-  - Los anuales aparecen solo en el mes de su vencimiento.
-- **Atrasados:** si hay ocurrencias impagas de meses anteriores al actual, la
-  fila de acciones muestra "N atrasados · $ Z" (`getOverdueSummary`), que
-  lleva a `?month=` del atraso más antiguo.
-- **Sheet del gasto fijo:** un clic en la fila de la lista lo abre (el ⋮
-  sigue abriendo su menú). Trae el monto, la frecuencia, la categoría, la
-  vigencia, **Editar**, **Pausar/Reanudar** y **Eliminar**, "Pagado en
-  <año>" y "Atrasado a la fecha", y los periodos desde `starts_on` hasta el
-  mes actual, el más reciente primero (un periodo por mes o, en los anuales,
-  por año). Cada fila tiene estado, vencimiento y, si se pagó, fecha y monto
-  del pago; las impagas tienen **Marcar como pagado**. Muestra los últimos 12
-  y **Ver más** suma 12. Se recarga tras registrar un pago desde él. En el
-  teléfono es una hoja inferior. El estado se calcula, no se guarda.
-- **Marcar como pagado** abre el diálogo de movimiento prellenado (gasto,
-  monto, categoría, fecha de hoy, descripción "Pago {nombre} · {periodo}" y
-  cuenta por defecto; ver
-  [Fecha, descripción y cuenta al pagar](#fecha-descripción-y-cuenta-al-pagar-spec-41)).
-  La ocurrencia pagada sigue siendo la elegida. El monto se
-  puede cambiar antes de guardar; si la categoría está archivada queda vacía
-  con un aviso. Nada se crea sin confirmar.
-- El pago es un movimiento con `recurring_expense_id` y `recurring_due_on`.
-  Un índice único impide pagar dos veces la misma ocurrencia ("Este pago ya
-  está registrado"). Borrar el movimiento devuelve la ocurrencia a pendiente.
-  Editarlo desde Movimientos conserva el enlace, y debe seguir siendo un
-  gasto: cambian monto, fecha, hora, cuenta, categoría y nota, y la
-  ocurrencia (`recurring_due_on`) sigue pagada.
-
-### Presupuestos
-
-- Monto por categoría de gasto y mes, sin categorías de ingreso ni archivadas.
-  El total del mes es la suma de las categorías.
-- La RPC `budget_progress(workspace, month)` devuelve por categoría el
-  presupuesto, el **gastado** (gastos del mes, futuros incluidos) y el
-  **comprometido** (ocurrencias pendientes de gastos fijos que vencen en el
-  mes). También devuelve las categorías con gastos y sin presupuesto.
-- Tarjetas: presupuestado, gastado (solo categorías con presupuesto) y
-  restante = presupuestado − gastado, en rojo si es negativo.
-- Cada fila tiene una barra con el gastado sólido y el comprometido rayado.
-
-| Gastado / presupuestado | Etiqueta         | Color  |
-| ----------------------- | ---------------- | ------ |
-| < 80 %                  | —                | neutro |
-| 80 % – 99 %             | Cerca del límite | ámbar  |
-| ≥ 100 %                 | Excedido         | rojo   |
-
-- El porcentaje se trunca: nunca dice 80 % antes de llegar al umbral.
-- El comprometido no cambia el estado. Si gastado + comprometido llega al
-  80 %, la fila dice "Con pagos pendientes llegarías al X %".
-- **Copiar del mes anterior** solo crea los presupuestos que faltan
-  (`on conflict do nothing`), omite categorías archivadas y nunca pisa montos
-  ya definidos.
-- **Sin presupuesto** lista las categorías con gastos en el mes y sin
-  presupuesto, con un botón "Presupuestar".
-
-### Widgets del Resumen
-
-- **Próximos pagos:** hasta 5 ocurrencias pendientes, atrasadas primero
-  (de cualquier mes anterior), con "Marcar como pagado".
-- **Presupuestos en riesgo:** hasta 5 presupuestos del mes actual con gastado
-  ≥ 80 %, de mayor a menor porcentaje.
-- Ambos con enlace "Ver todos" a su tab.
-
-### Seguridad
-
-- RLS en `recurring_expenses` y `budgets` con `is_workspace_owner`.
-- El trigger `check_expense_category` exige una categoría de gasto del sistema
-  o del mismo espacio. `check_transaction_recurring` exige que un pago tenga
-  fecha de vencimiento, sea un gasto y enlace un gasto fijo del mismo espacio.
-- Las RPC son `security invoker` y solo las ejecuta `authenticated`. Con un
-  espacio ajeno devuelven vacío.
-
-## Ingresos fijos (SPEC 30 y 38)
-
-Página `/dashboard/personal/recurring-income`, en el aside justo después de
-Gastos fijos (ícono `CalendarPlus`). Solo existe en Personal: Empresa ya
-tiene Ventas.
-
-- Un ingreso fijo es algo que entra a tus cuentas de forma repetida: salario,
-  arriendo recibido, el rendimiento semanal de una inversión, un proyecto.
-- Campos: nombre (1 a 60 caracteres), monto esperado (mismas reglas que
-  movimientos), categoría de ingreso activa, cuenta por defecto opcional,
-  frecuencia, los datos de esa frecuencia, fecha de inicio y fecha de fin
-  opcional (≥ inicio).
-- El formulario pide solo los campos de la frecuencia elegida y muestra un
-  resumen en vivo: "Cada sábado · $ 50.000", "Cada 14 días desde el 3 nov",
-  "Los días 15 y 30 de cada mes" (más "hasta el …" con fecha de fin).
-- Se pueden pausar y reanudar. Uno pausado no aparece en **Próximos
-  ingresos** ni en el select **Ingreso fijo**.
-- Al eliminarlo, sus ingresos se conservan en Movimientos con el enlace en
-  `null` y sus asignaciones se borran. Si se borra la cuenta por defecto,
-  queda en `null`.
-
-| Frecuencia     | Pide                                   | Vencimiento                                    |
-| -------------- | -------------------------------------- | ---------------------------------------------- |
-| `weekly`       | `day_of_week` (ISO: 1 lunes … 7 dom.)  | ese día de cada semana                         |
-| `biweekly`     | `day_of_month` y `second_day_of_month` | los dos días de cada mes (por defecto 15 y 30) |
-| `monthly`      | `day_of_month`                         | ese día de cada mes                            |
-| `yearly`       | `day_of_month` y `month_of_year`       | ese día y mes de cada año                      |
-| `daily`        | nada                                   | todos los días desde `starts_on`               |
-| `every_n_days` | `interval_days` (2 a 90)               | cada N días contados desde `starts_on`         |
-| `none`         | nada                                   | sin ocurrencias (proyectos, inversiones)       |
-
-- Al elegir **Semanal** se propone el día de la semana de la fecha de inicio.
-- El segundo día de un quincenal debe ser mayor que el primero.
-- Un día del mes que no existe cae en el último día (30 → 28 o 29 de
-  febrero; 31 → 30 de abril). Si los dos días caen en la misma fecha, cuenta
-  una sola ocurrencia.
-- Las ocurrencias no se guardan: las calcula `recurring_income_dates` (y
-  `incomeDueDates` en TS, con la misma regla). La RPC
-  `recurring_income_occurrences(workspace, from, to)` las devuelve (solo
-  activos y con calendario) con `received_amount` = suma de sus
-  asignaciones. También devuelve las ocurrencias con asignaciones cuya fecha
-  ya no calza con el calendario actual (cambió la frecuencia o los días):
-  siguen saliendo en su fecha.
-
-### Cobros y asignaciones
-
-- Un cobro es **un solo** ingreso en la cuenta, aunque cubra varias
-  ocurrencias. Su monto se reparte en `recurring_income_allocations` (una
-  fila por ocurrencia cubierta, con lo asignado).
-- **Reparto:** desde la ocurrencia no recibida más antigua de la fuente; cada
-  ocurrencia recibe lo que le falta (lo esperado menos lo que otros cobros ya
-  le asignaron). Lo vencido va primero; si sobra, cubre ocurrencias futuras,
-  hasta 12 por delante, y nunca más allá de `ends_on`. Si aún sobra, el cobro
-  se rechaza con error en el campo del monto: "El monto cubre más de 12
-  ocurrencias futuras" o "El monto supera lo que falta por recibir de este
-  ingreso fijo".
-- El servidor reparte (`allocate_income_receipt`) y es el que manda. Un
-  trigger de `transactions` lo llama al crear un ingreso enlazado y al
-  cambiar su monto, tipo o fuente, en la misma transacción: si el reparto
-  falla, el movimiento no se guarda. Sirve igual para la app, el MCP y el
-  importador. `allocateOldestFirst` (`src/libs/allocate.ts`) aplica la misma
-  regla en el cliente solo para la vista previa.
-- `allocate_income_receipt` bloquea la fuente (`for update`): dos cobros a la
-  vez no reparten sobre lo mismo.
-- Fuentes **Sin fecha fija:** el ingreso se enlaza a la fuente, sin
-  asignaciones.
-
-Estado de una ocurrencia (fechas en `America/Bogota`):
-
-| Estado    | Condición                                 | Tono    |
-| --------- | ----------------------------------------- | ------- |
-| Recibido  | lo asignado suma lo esperado o más        | success |
-| Abonado   | algo asignado, pero menos que lo esperado | warning |
-| De hoy    | sin asignaciones y `due_on = hoy`         | warning |
-| Pendiente | sin asignaciones y `due_on > hoy`         | neutro  |
-| Atrasado  | sin asignaciones y `due_on < hoy`         | danger  |
-
-Una ocurrencia abonada muestra "Recibió $ X de $ Y · Falta $ Z".
-
-### Página
-
-Misma estructura que Gastos fijos (SPEC 37):
-
-- **Navegador de mes** (`MonthNav`, `?month=YYYY-MM`): no va más allá del mes
-  actual ni antes del `starts_on` más antiguo de los ingresos con calendario.
-  El título es "Próximos ingresos" en el mes actual e "Ingresos de <mes>" en
-  los demás.
-- **Mes actual:** las ocurrencias del mes y todas las no recibidas o abonadas
-  de meses anteriores, desde el inicio de cada fuente (sin tope de meses).
-  **Mes anterior:** todas las ocurrencias de ese mes con su estado.
-- "Recibido $ X de $ Y" del mes elegido (lo recibido de más en una ocurrencia
-  no cuenta por encima de lo esperado).
-- "N atrasados · $ Z" (`OverdueIndicator`) en la cabecera: ocurrencias de
-  meses anteriores no recibidas o abonadas y lo que les falta. Lleva al mes
-  de la más antigua.
-- Las fuentes **Diaria** y **Cada N días** van en una fila resumen por fuente
-  ("Diario · 18 de 30 días · Falta $ Z", más "N pendientes de meses
-  anteriores" en el mes actual); su nombre abre el Sheet. Las demás van una
-  fila por ocurrencia.
-- **Recibir** aparece en toda ocurrencia no recibida o abonada (también en
-  la fila resumen). Abre el diálogo de movimiento en el tab Ingreso con la
-  fuente, su categoría, la cuenta por defecto (si sigue activa), el nombre
-  como descripción y, como monto, lo que falta de **todas** las ocurrencias
-  abiertas hasta la de la fila. Todo es editable; la fecha es hoy.
-- **Sin fecha fija** lista las fuentes `none` con lo recibido en el mes y en
-  el año, sin estados.
-- Con cifras ocultas, los montos de la página, la vista previa y el Sheet
-  muestran `***`.
-
-### Sheet por ingreso fijo
-
-Un clic en la fila de la lista de fuentes (o en el nombre de una fila
-resumen) abre `RecurringIncomeSheet` (derecha en escritorio, hoja inferior en
-móvil):
-
-- datos (categoría, frecuencia, cuenta, vigencia) y **Editar**, **Pausar** /
-  **Reanudar** y **Eliminar**;
-- "Recibido en <año>" (asignado a ocurrencias de este año) y "Por cobrar a la
-  fecha" (lo que falta de las vencidas o de hoy);
-- ocurrencias desde `starts_on` hasta hoy más la próxima, la más reciente
-  primero: fecha, estado, lo recibido y los movimientos que la cubren
-  (descripción, fecha y lo asignado). **Recibir** en las abiertas (no en una
-  fuente pausada);
-- 12 por página (31 en la diaria) y **Ver más**.
-
-### Select "Ingreso fijo"
-
-- Es el primer campo del tab Ingreso del diálogo de movimiento, solo en
-  Personal. Vale **Otro ingreso** por defecto (sin enlace, como antes) y
-  lista los ingresos fijos activos.
-- Al elegir uno se prellenan monto esperado, categoría, cuenta por defecto y
-  descripción ("Ingreso {nombre} · {periodo}" de la ocurrencia abierta más
-  antigua, SPEC 41), solo en los campos vacíos o que aún tienen el valor
-  prellenado antes.
-- **Vista previa** bajo el monto, con el mismo reparto que hará el servidor:
-  "Cubre sáb 1 nov, sáb 8 nov · Abona $ 20.000 a sáb 15 nov" (con más de 3
-  fechas: "18 ocurrencias, del sáb 1 nov al mié 18 nov"), o el error si
-  sobra. Las ocurrencias que necesita llegan en `IncomeSourceOption`
-  (`periods`, `futureLimited`), también en el cargador de acciones rápidas.
-- Al guardar, el toast dice a qué ocurrencias se aplicó.
-- **Editar** desde Movimientos:
-  - sin cambiar el select se conserva el enlace; si cambia el monto, se
-    reparte de nuevo desde la ocurrencia no recibida más antigua, sin contar
-    lo que ya tenía asignado ese movimiento (la vista previa lo tiene en
-    cuenta);
-  - otro ingreso fijo re-enlaza y reparte en él;
-  - **Otro ingreso**, o pasar el movimiento a gasto, quita el enlace y borra
-    sus asignaciones: las ocurrencias vuelven a su estado calculado.
-- Borrar el movimiento borra sus asignaciones (cascada).
-- Los ingresos enlazados cuentan como cualquier ingreso: no cambian score,
-  presupuestos ni reportes.
-
-### Seguridad
-
-- RLS en `recurring_incomes` y `recurring_income_allocations`: `select` con
-  `is_workspace_owner`; `insert`, `update` y `delete` con
+    `F` Flujo de caja, `A` Ajustes. (The letters follow the Spanish screen
+    names.)
+  - They don't fire while typing in a field or with a dialog, panel or menu
+    open. They're turned off in **Cuenta → Preferencias → Atajos de
+    teclado** (per browser, `tesoro-shortcuts` cookie); `⌘K` / `Ctrl+K` stays
+    active. Required by WCAG 2.1.4.
+- **A right click on a row:** the context menu shows the same actions as the
+  row's ⋯ button; on touch screens, with a 500 ms long press. Screens adopt
+  it when migrated to shadcn (SPEC 52 and 53).
+
+Out of scope for now: searching individual movements in the palette and
+user-configurable shortcuts.
+
+## Movements and categories
+
+The `/dashboard/personal/transactions` page. Movements are the raw material
+for charts, budgets, goals, debts and the score.
+
+### Vocabulary (SPEC 47)
+
+A single vocabulary in Personal and Empresa: **Entrada** (money that comes
+in) and **Salida** (money that goes out), plus **Traspaso** (transfer)
+between one's own accounts. In the database they're still `income` and
+`expense`. **Gasto fijo** (recurring expense) and **Ingreso fijo**
+(recurring income) don't change (modules and entities), nor a debt's
+**Pago** and **Abono** types, nor the texts for paying something specific
+("Pago de tarjeta", "Día de pago", paying a recurring expense). Generic
+buttons say **Registrar movimiento**. MCP keeps income/expense and
+ingreso/gasto. Every form field carries a (?) with its help (`FIELD_HELP`,
+see `docs/ui.md`).
+
+### Movements
+
+- Type (`income` / `expense`), amount, date, category, description (1 to 120
+  characters) and an optional note (up to 500).
+- Amounts in `numeric(14, 2)`, greater than 0 and up to
+  999,999,999,999.99. The COP UI shows them without decimals with
+  `Intl.NumberFormat("es-CO")`, and the form accepts the `1.500.000` or
+  `1500000,50` format.
+- `date` dates. Future dates are allowed. "Today" and "current month" are
+  always calculated in `America/Bogota`. The time is optional (see "Time,
+  day order and Verificar").
+- They're created and edited in a dialog, and deleted with confirmation.
+  When editing, the type can be changed; that clears the category.
+- The header's "Registrar movimiento" button opens the same dialog from any
+  page of the workspace, and **Movimiento rápido** in the phone's **+** sheet
+  opens the same one (SPEC 30). In Personal, when recording, the tabs are
+  **Salida**, **Entrada**, **Traspaso**, **Gasto fijo**, **Deuda** (payments
+  and advances), **Me deben** (collections, SPEC 39) and **Meta**
+  (contributions and withdrawals), in that order (SPEC 41: recurring expenses
+  are recorded more often than debts). In Empresa: **Entrada**, **Salida**
+  and **Traspaso**. Traspaso only appears with two or more accounts.
+  Personal's Entrada tab starts with the
+  ["Ingreso fijo" select](#ingreso-fijo-select). Aporte a meta is also still
+  in the Más menu, as is **Cobro de Me deben**, which opens the dialog on the
+  **Me deben** tab.
+- The header's **Más** menu, in Personal and Empresa, opens **Categorías**
+  and **Verificar movimientos** from any page, even if the workspace has no
+  movements yet.
+- Every Category or Account select ends with **+ Crear categoría** /
+  **+ Crear cuenta**: it creates without leaving the form and leaves the new
+  one selected. The new category takes the form's type.
+
+### Linked movements (SPEC 26)
+
+Every movement that comes from a debt, a goal or a recurring expense is
+edited and deleted from Movements (desktop and mobile). Each row opens its
+origin's dialog, which validates the same as when recording and recalculates
+the balance:
+
+| Row in Movements                       | Edit opens                                | Delete                                                   |
+| -------------------------------------- | ----------------------------------------- | -------------------------------------------------------- |
+| Card payment, extra payment or advance | The payment or advance dialog             | `deleteEntry`                                            |
+| Goal contribution or withdrawal (gray) | The contribution dialog                   | `deleteContribution`                                     |
+| Loan payment or receivable collection  | The payment dialog (the debt entry leads) | `deleteEntry`: deletes the entry and the movement        |
+| Income from an advance (SPEC 36)       | The advance dialog (the advance leads)    | `deleteEntry`: deletes the advance and the income        |
+| Recurring expense payment              | The movement dialog (recurring type)      | `deleteTransaction`: the occurrence goes back to pending |
+| Standalone income or expense           | The movement dialog                       | `deleteTransaction`                                      |
+
+- A payment's debt, goal or recurring expense isn't changed: it's deleted
+  and recorded again. Maintenance fees don't appear in Movements.
+- An amount that leaves the debt negative is rejected with the error on the
+  field.
+- A movement with a linked debt entry is only edited from the payment
+  dialog: `updateTransaction` and `deleteTransaction` answer "Este movimiento
+  es un pago de deuda: edítalo desde su diálogo de pago".
+- The `realign_debt_entries_with_transactions` migration aligns with their
+  movement (amount, date and time) the debt entries that had drifted before
+  SPEC 26. Those that violate a trigger are reported and left as they are.
+- A row that can't be dragged (alone in its day or with a search) isn't
+  registered in dnd-kit: disabled, it received `aria-disabled` and the table
+  at the time took away its clicks, so its menu didn't open.
+
+### Duplicating movements (SPEC 49)
+
+**Duplicar** opens the **create** dialog prefilled with a movement's data. It
+writes nothing: the user reviews, changes whatever they want and saves with
+the same flow, validations and toast as when creating. Canceling creates
+nothing and the original doesn't change.
+
+- **Copied:** type, amount, category, account, description, note and
+  counterparty (Empresa). For debts, also the type (payment, extra payment,
+  purchase, advance or maintenance fee) and a purchase's or advance's
+  installments.
+- **Not copied:** the date (today), the time (empty), the invoice number
+  (empty) and the order within the day. For debts, not the category either:
+  creating assigns the usual one.
+- **Archived account or category:** the field is left empty and the user
+  picks another (`activeAccountId`).
+- **The same period is never paid twice:**
+
+  | Original                      | The duplicate                                                                                             |
+  | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+  | Recurring expense payment     | Pays the first unpaid occurrence after the original's (`nextUnpaidOccurrence`)                            |
+  | Recurring income receipt      | Carries the same recurring income and is allocated with SPEC 38's rule (oldest open period)               |
+  | Monthly receivable collection | Opens **Una cuota** with the pending installment after the last one it covered (`nextPendingInstallment`) |
+  | Loan or card payment          | A new payment on the same debt; with the cycle's installment covered, a non-blocking notice               |
+
+  For recurring expenses and incomes the description names the period being
+  paid ("Pago Arriendo · diciembre"), not the original's. The receivable
+  prefills the amount with what's left on that installment.
+
+- **No pending period** (the recurring item ended, everything is covered or
+  the receivable has no installments): in the Sheet, Duplicar doesn't
+  appear; in Movements the action answers with a toast and doesn't open the
+  dialog. Movements' target period is resolved on the server
+  (`loadTransactionDuplicate`, `loadReceivableDuplicate`); debt payments are
+  read with `loadDebtEntryEditor(id, { cycle: true })`.
+- **Doesn't appear:** on account or debt adjustments (they're corrected with
+  **Actualizar saldo**), on debts or goals that aren't active and on
+  workspaces marked for deletion.
+
+### Date, description and account when paying (SPEC 41)
+
+It applies when paying a recurring expense (the Gasto fijo tab, **Marcar como
+pagado** in Próximos pagos and in the Sheet), when receiving a recurring
+income (**Recibir** and the Ingreso tab's select), when paying a card or loan
+(the Deuda tab, the Sheet and **Más → Movimiento de deuda**) and when
+collecting a receivable.
+
+- **Date:** today (`America/Bogota`), not the due date. The real payment
+  happens today; the occurrence or installment being paid is still the chosen
+  one and keeps its due date separately (`recurring_due_on`, allocations).
+  It can be changed. Editing a saved payment keeps its date.
+- **Description:** `{Verb} {name} · {period}`, editable. For a debt payment
+  and a receivable collection, the history's **note** is prefilled with the
+  same text (on a card it's the payment's only text); a purchase or advance
+  starts without a note. For recurring expenses and incomes the note is
+  empty. Verb (Spanish): **Pago** (recurring expense and debt), **Ingreso**
+  (recurring income) and **Cobro** (receivable). The period is that of the
+  installment being paid, not today's, and without a year: the movement's
+  date already says it and the month is enough to tell each installment
+  apart (`src/libs/payment-description.ts`):
+
+  | Installment                                     | Period                                                                        |
+  | ----------------------------------------------- | ----------------------------------------------------------------------------- |
+  | Monthly                                         | `noviembre`                                                                   |
+  | Biweekly (day ≤ 15 / ≥ 16)                      | `1.ª quincena de noviembre` / `2.ª quincena de noviembre`                     |
+  | Yearly                                          | the installment's month: `marzo`                                              |
+  | Weekly, daily or every N days                   | `8 nov`                                                                       |
+  | Several installments                            | `septiembre a noviembre`, `noviembre a enero`, `1 a 29 nov`, `29 dic a 5 ene` |
+  | No frequency, one-off collection, extra payment | no period: `Pago {name}`                                                      |
+  - **Recibir** describes the open occurrences up to the row; the Ingreso
+    tab's select, the oldest open one.
+  - **Receivable:** Una cuota uses its month; Varios meses, the preview's
+    range; a one-off collection, no period.
+  - **Debt:** the cycle's payment uses the month of the overdue installment
+    or of the next uncovered one; an extra payment or an already covered
+    cycle, no period. A card doesn't create a movement, so it carries no
+    description.
+  - If the user changes the description, what they typed is saved. The
+    `record_debt_payment` and `record_receivable_collection` RPCs receive
+    `p_description` (null = the usual text).
+
+- **Default account:** recurring expenses and debts have an optional
+  `account_id` ("Cuenta por defecto (opcional)", SPEC 48), just like
+  recurring incomes. When paying it's prefilled if it's still active;
+  archived it isn't prefilled and deleted it becomes null
+  (`on delete set null (account_id)`) without deleting the origin. Without an
+  account, the field is left empty.
+
+### Categories
+
+- **System** categories (fixed, visible to everyone, not editable or
+  hideable):
+  - Income: Salario, Freelance, Otros ingresos.
+  - Expenses: Vivienda, Comida, Transporte, Salud, Educación, Ocio,
+    Servicios, Compras, Otros gastos.
+- **Own** categories per workspace: create, rename, change icon and color,
+  archive and restore, from the "Categorías" Sheet in the Más menu (or the
+  quick actions sheet on phones). They're also created from any Category
+  select. The type doesn't change after they're created.
+- They're not deleted (FK `on delete restrict`, no `delete` policy):
+  historical movements never lose their category.
+- Unique name per workspace and type, case-insensitive.
+- An icon from a curated set (`CATEGORY_ICONS`) and a color from a fixed
+  palette (`CATEGORY_COLORS`), stored as keys.
+- An archived category doesn't appear when creating movements. Its movements
+  keep it, a movement that already had it can be saved, and in the filter it
+  appears at the end as "(archivada)".
+- The `check_transaction_category` trigger guarantees in the database that
+  the category has the same type as the movement and is a system one or from
+  the same workspace.
+
+### Time, day order and Verificar
+
+So Tesoro's history can be reconciled against the bank statement (SPEC 19):
+
+- **Optional time (`occurred_time`, `time` type)** on movements, transfers,
+  account adjustments, debt payments and advances, debt adjustments and goal
+  contributions or withdrawals.
+  - It's the user's local time (`America/Bogota`), without time zone
+    conversion.
+  - It's informational: it doesn't sort, filter or change any balance.
+    Without a time, the app behaves as before.
+  - A paid recurring expense inherits the time of the movement that pays it.
+    Editing a loan's or a receivable's payment copies the time to the linked
+    movement (`sync_debt_entry_transaction` trigger).
+  - Budgets, the recurring expense template, target and due dates, and the
+    import wizard's rows carry no time.
+  - It shows as `2:30 p. m.` wherever the event's date shows, only if it
+    exists.
+- **Manual order within the day (`day_position`)**.
+  - Rows with the same `occurred_on` are sorted by `day_position`, then
+    `created_at desc` and `id`. A new row comes in with 0 and sits at the top
+    of its day.
+  - Each row carries a subtle drag handle (⋮⋮), to the left of the date.
+    When dragging, a card with the row's text follows the pointer, rows
+    reorder live with animation, those of the same day are highlighted as the
+    drop zone and the rest dim. Dropping on another day does nothing and
+    `Esc` cancels.
+  - It works with a mouse, a finger (on phones, holding the handle for a
+    moment, so the table's scroll keeps working) and the keyboard (`Enter`
+    or `Space` on the handle, arrows to move, `Enter` to drop, `Esc` to
+    cancel). There are no arrow buttons.
+  - Moving never changes the date and there's no move-to-another-day
+    action. The handle doesn't appear with the text search active; with
+    type, category or account filters it does.
+  - The whole unified list is reordered: transfers, adjustments, card
+    payments, advances and contributions with an account too.
+  - The `move_ledger_entry` RPC (`security invoker`) reassigns `1..n` to the
+    workspace's whole day in a single transaction and rejects rows from
+    another day. Changing a row's date resets its `day_position` to 0
+    (`reset_day_position` trigger).
+  - Dragging uses [dnd-kit](https://dndkit.com) (`@dnd-kit/react`).
+- **Order in the side panels (SPEC 45).** The same drag (handle, preview,
+  highlight and keyboard) works in the lists of the right-hand panels:
+  - **Debts and receivables**: the debt's history is reordered within the
+    same day (`move_debt_entry`, only that debt's rows).
+  - **Goals**: contributions and withdrawals of the same day
+    (`move_goal_contribution`).
+  - **Recurring incomes**: receipts of the same day within an occurrence
+    (they're movements: `move_ledger_entry`).
+  - **Categories**: the active own ones, within their type
+    (`categories.position`, `move_category`). Selects follow that order; a
+    new category goes at the end and system ones aren't reordered.
+  - These RPCs renumber `1..n` only the list's group: those rows' relative
+    order is respected in Movements and the rest of the day doesn't change.
+  - **Recurring expenses** aren't reordered: each period has a single
+    payment and its date is set by the calendar.
+- **Verificar movimientos.** The **Verificar** button in the Movements bar
+  opens a read-only modal (a full-screen sheet on mobile) with the whole
+  history, without the monthly filter and in the same order as the table.
+  - It loads 50 at a time with "Cargar más".
+  - In Personal it has an account selector; with an account chosen, a
+    transfer shows its sign relative to that account.
+  - Each row carries date and time, account, amount, description and note.
+    Green ↑ arrow: money in, card advance and goal withdrawal. Red ↓ arrow:
+    money out, card payment and goal contribution. Gray ⇄ arrow: transfer and
+    adjustment.
+  - It doesn't mark rows as verified or import statements.
+
+### Table, filters and totals
+
+- A table paginated by URL, 20 per page, sorted by
+  `occurred_on desc, day_position asc, created_at desc, id`.
+- Totals (money in, money out and balance) for the whole filtered period,
+  calculated in Postgres with the `transaction_totals` RPC
+  (`security invoker`).
+- Filters in the URL; changing one goes back to page 1:
+
+| Parameter  | Values                          | Default                           |
+| ---------- | ------------------------------- | --------------------------------- |
+| `month`    | `YYYY-MM` or `all`              | current month in `America/Bogota` |
+| `type`     | `income`, `expense`, `transfer` | no filter                         |
+| `category` | uuid                            | no filter                         |
+| `account`  | uuid or `none`                  | no filter                         |
+| `q`        | text (description and note)     | no filter                         |
+| `page`     | integer ≥ 1                     | `1`                               |
+
+- The search is `ilike` on description and note, case-insensitive and
+  escaping `%` and `_`.
+- Empty states: with no movements at all, an invitation to record the first
+  one; with filters without results, "No hay movimientos con estos filtros"
+  and a link to clear them (or to see all months, if only filtering by
+  month).
+
+## Summary and reports
+
+The `/dashboard/personal` (Summary) and `/dashboard/personal/reports`
+(Reports) pages. They turn movements into cards, charts and tables.
+
+### Aggregation rules
+
+- Every total is calculated in Postgres with `security invoker` RPC
+  functions, which respect RLS. With someone else's workspace they return
+  zeros or empty, and `anon` can't run them.
+  - `monthly_totals(workspace, from, to)`: income, expenses and number of
+    movements per month. Fills months without movements with zeros.
+  - `category_totals(workspace, from, to, type)`: total and number of
+    movements per category in an inclusive date range, sorted by descending
+    total. Includes archived categories.
+  - `workspace_balance(workspace)`: income minus expenses over the whole
+    history.
+- Calendar month in `America/Bogota`. Movements with a future date count in
+  their date's month, just like in Movements.
+- Colors: each category uses in charts the same color as its badge
+  (`CATEGORY_CHART_COLORS`, `--category-*` variables, at least 3:1 against
+  the surface in light and dark). Income in emerald, expenses in rose and
+  balance in sky: `--income`, `--expense` and `--balance` give at least
+  4.5:1 as text. "Otras" uses the secondary text gray. (The money tokens were
+  later recolored to turquoise, coral and ink; see `docs/ui.md`.)
+- Each chart has an `aria-label`, an `sr-only` table with its data and a
+  keyboard-navigable tooltip.
+
+### Summary metrics
+
+Always over the current month. "Previous" is the full previous month. The
+page title is the header's greeting ("Buenas tardes, Angel").
+
+| KPI                 | Calculation                                        | Change badge                                    |
+| ------------------- | -------------------------------------------------- | ----------------------------------------------- |
+| Month's income      | Month's total                                      | % vs. previous; going up is good                |
+| Month's expenses    | Month's total                                      | % vs. previous; going up is bad                 |
+| Month's balance     | Income − expenses                                  | % vs. previous; going up is good                |
+| Accumulated balance | Income − expenses over the whole history, with (i) | % vs. the balance at the previous month's close |
+
+- With no movements in the previous month, or with a base of 0, there's no
+  badge. The badge's color depends on meaning, not on sign (`StatCard`,
+  `docs/ui.md`).
+- Below, in order:
+  1. Income vs. expenses over the last 6 months (including the current
+     one), with those months' balance as the main figure; next to it, the
+     column with "Salud financiera" (score with (i), band, change and 3
+     recommendations) and "Saldo en cuentas" (total and the 4 accounts with
+     the largest balance).
+  2. The last 5 movements, with a link to Movements.
+  3. "Próximos pagos", "Presupuestos en riesgo", "Metas de ahorro" and
+     "Deudas" (with (i) on utilization), two per row (see
+     [Recurring expenses and budgets](#recurring-expenses-and-budgets)).
+- In SPEC 14 these left the Summary, for "clarity over quantity":
+  - the donut by category (Reports keeps the top 5 and the table);
+  - the savings rate, which moves to Reports' KPIs;
+  - the average daily expense, the expense projection, the top expense
+    category and the month's movement count.
+
+### Reports periods
+
+Period and type live in the URL, so a link can be shared and reloaded:
+
+| Parameter | Values                                    | Default                  |
+| --------- | ----------------------------------------- | ------------------------ |
+| `period`  | `month`, `quarter`, `year`, `range`       | `month`                  |
+| `value`   | `YYYY-MM`, `YYYY-Qn` or `YYYY` per period | current period in Bogotá |
+| `from`    | `YYYY-MM-DD` (`range` only)               | —                        |
+| `to`      | `YYYY-MM-DD` (`range` only)               | —                        |
+| `type`    | `expense`, `income`                       | `expense`                |
+
+- Any invalid value falls back to its default. A range with invalid dates,
+  `from > to` or more than 24 months shows a notice and falls back to the
+  current month.
+- At the top, 4 period KPIs with a change badge against the equivalent
+  previous period (the N previous months, or the same days before for a
+  range): income, expenses, balance and savings rate (in Empresa, margin),
+  the latter with its (i) and the change in points.
+- The trend always groups by month (income and expense bars, balance line)
+  and doesn't change with the type. It shows at least the 6 months ending in
+  the chosen period, so a month or a quarter doesn't end up with 1–3 bars.
+- The Gastos/Ingresos toggle changes the top 5 in horizontal bars and the
+  summary table, side by side. Since SPEC 14 there's no donut in Reports: it
+  repeated the same totals per category.
+- The table shows per category the total, the % of the type's total
+  (rounded so it adds up to 100), the number of movements and the average
+  per movement. Each row opens Movements filtered by category and type, in
+  that month if the period is a month or across all months if not.
+- Empty states: with no movements at all, an invitation to record the first
+  one; a period without movements, "No hay movimientos en este periodo"; a
+  type without data, "No hay gastos/ingresos en este periodo".
+
+## Recurring expenses and budgets
+
+Two separate screens, both about planning the month: what must be paid and
+what you want to spend at most.
+
+- **Recurring expenses:** `/dashboard/personal/recurring`, with the `month`
+  parameter (SPEC 37). It comes first in the aside.
+- **Budgets:** `/dashboard/personal/budgets`, with the `month` parameter.
+- `/dashboard/personal/budgets?tab=recurring` redirects to Recurring
+  expenses (compatibility with old links).
+- **On phones (`< 768 px`)** both share the bottom bar's entry, which opens
+  Recurring expenses, and a **Gastos fijos | Presupuestos** switcher at the
+  top changes route. From 768 px the switcher hides.
+
+| Parameter | Values    | Default                           |
+| --------- | --------- | --------------------------------- |
+| `month`   | `YYYY-MM` | current month in `America/Bogota` |
+
+- In Budgets, an invalid value falls back to its default. Every month, past
+  and future, can be viewed and edited.
+- In Recurring expenses, `month` goes from the month of the oldest
+  `starts_on` among the recurring expenses to the current month. An invalid,
+  future or earlier value falls back to the nearest limit.
+
+### Recurring expenses
+
+- Name (1 to 60 characters), amount (same rules as movements), an active
+  expense category, `monthly` or `yearly` frequency, payment day (1 to 31),
+  payment month (yearly only), start date and optional end date (≥ start).
+- They can be paused and resumed. A paused one doesn't appear in Próximos
+  pagos (of any month), in the overdue ones or in the budgets' committed
+  amount, and its Sheet lists no periods: the RPC only calculates active
+  expenses.
+- When it's deleted, its payments are kept in Movements with the link set to
+  `null` (`on delete set null` + `check_transaction_recurring` trigger).
+- Occurrences aren't stored: the `recurring_occurrences(workspace, from, to)`
+  RPC calculates them with their payment, if any.
+
+Due date rules:
+
+| Frequency | Due date                                       | Example                                 |
+| --------- | ---------------------------------------------- | --------------------------------------- |
+| `monthly` | `day_of_month` of each month                   | day 31 in November → November 30        |
+| `yearly`  | `day_of_month` of `month_of_year` of each year | February 29 in 2027 → February 28, 2027 |
+
+- If the day doesn't exist in the month, the due date falls on the month's
+  last day.
+- The first occurrence is the first due date ≥ `starts_on` and the last one,
+  the last ≤ `ends_on`.
+
+An occurrence's status (dates in `America/Bogota`):
+
+| Status             | Condition                    | Color   |
+| ------------------ | ---------------------------- | ------- |
+| Pagado (paid)      | has a linked movement        | green   |
+| Atrasado (overdue) | pending and `due_on < today` | red     |
+| Hoy (today)        | pending and `due_on = today` | amber   |
+| Próximo (upcoming) | pending and `due_on > today` | neutral |
+
+- **Próximos pagos** has a month navigator (`‹ month ›`, `?month`). Next is
+  disabled on the current month and previous on the oldest recurring
+  expense's month. On another month, the title says "Pagos de <mes>".
+  - **Current month:** all its occurrences and all earlier unpaid ones,
+    from each expense's start (no month cap), in due date order.
+  - **Previous month:** all its occurrences, paid (with "Pagado el <fecha>"
+    and the amount paid) and unpaid (**Atrasado**).
+  - Above the list, "Pagado $ X de $ Y": what's paid and what's expected of
+    the occurrences due in the chosen month (overdue ones from earlier months
+    don't count in the current month).
+  - A past month without occurrences says "Sin pagos en este mes".
+  - Yearly ones only appear in their due month.
+- **Overdue:** if there are unpaid occurrences from months before the
+  current one, the actions row shows "N atrasados · $ Z"
+  (`getOverdueSummary`), which goes to the oldest overdue one's `?month=`.
+- **Recurring expense Sheet:** a click on the list row opens it (the ⋮ still
+  opens its menu). It brings the amount, frequency, category, validity,
+  **Editar**, **Pausar/Reanudar** and **Eliminar**, "Pagado en <año>" and
+  "Atrasado a la fecha", and the periods from `starts_on` up to the current
+  month, the most recent first (one period per month or, for yearly ones,
+  per year). Each row has a status, due date and, if paid, the payment's date
+  and amount; unpaid ones have **Marcar como pagado**. It shows the last 12
+  and **Ver más** adds 12. It reloads after recording a payment from it. On
+  phones it's a bottom sheet. The status is calculated, not stored.
+- **Marcar como pagado** opens the movement dialog prefilled (expense,
+  amount, category, today's date, description "Pago {name} · {period}" and
+  the default account; see
+  [Date, description and account when paying](#date-description-and-account-when-paying-spec-41)).
+  The paid occurrence is still the chosen one. The amount can be changed
+  before saving; if the category is archived it's left empty with a notice.
+  Nothing is created without confirming.
+- The payment is a movement with `recurring_expense_id` and
+  `recurring_due_on`. A unique index prevents paying the same occurrence
+  twice ("Este pago ya está registrado"). Deleting the movement returns the
+  occurrence to pending. Editing it from Movements keeps the link, and it
+  must remain an expense: amount, date, time, account, category and note
+  change, and the occurrence (`recurring_due_on`) stays paid.
+
+### Budgets
+
+- An amount per expense category and month, without income or archived
+  categories. The month's total is the sum of the categories.
+- The `budget_progress(workspace, month)` RPC returns per category the
+  budget, the **spent** amount (the month's expenses, future ones included)
+  and the **committed** amount (pending recurring expense occurrences due in
+  the month). It also returns categories with expenses and no budget.
+- Cards: budgeted, spent (only categories with a budget) and remaining =
+  budgeted − spent, in red if negative.
+- Each row has a bar with the spent amount solid and the committed amount
+  hatched.
+
+| Spent / budgeted | Label                         | Color   |
+| ---------------- | ----------------------------- | ------- |
+| < 80 %           | —                             | neutral |
+| 80 % – 99 %      | Cerca del límite (near limit) | amber   |
+| ≥ 100 %          | Excedido (exceeded)           | red     |
+
+- The percentage is truncated: it never says 80 % before reaching the
+  threshold.
+- The committed amount doesn't change the status. If spent + committed
+  reaches 80 %, the row says "Con pagos pendientes llegarías al X %".
+- **Copiar del mes anterior** only creates the missing budgets
+  (`on conflict do nothing`), skips archived categories and never overwrites
+  amounts already set.
+- **Sin presupuesto** lists the categories with expenses in the month and no
+  budget, with a "Presupuestar" button.
+
+### Summary widgets
+
+- **Próximos pagos:** up to 5 pending occurrences, overdue first (from any
+  earlier month), with "Marcar como pagado".
+- **Presupuestos en riesgo:** up to 5 of the current month's budgets with
+  spent ≥ 80 %, from highest to lowest percentage.
+- Both with a "Ver todos" link to their tab.
+
+### Security
+
+- RLS on `recurring_expenses` and `budgets` with `is_workspace_owner`.
+- The `check_expense_category` trigger requires an expense category that's a
+  system one or from the same workspace. `check_transaction_recurring`
+  requires a payment to have a due date, be an expense and link a recurring
+  expense from the same workspace.
+- The RPCs are `security invoker` and only `authenticated` runs them. With
+  someone else's workspace they return empty.
+
+## Recurring incomes (SPEC 30 and 38)
+
+The `/dashboard/personal/recurring-income` page, in the aside right after
+Recurring expenses (`CalendarPlus` icon). It only exists in Personal: Empresa
+already has Sales.
+
+- A recurring income is something that comes into your accounts repeatedly:
+  salary, rent received, an investment's weekly return, a project.
+- Fields: name (1 to 60 characters), expected amount (same rules as
+  movements), an active income category, an optional default account,
+  frequency, that frequency's data, start date and optional end date
+  (≥ start).
+- The form only asks for the chosen frequency's fields and shows a live
+  summary: "Cada sábado · $ 50.000", "Cada 14 días desde el 3 nov", "Los días
+  15 y 30 de cada mes" (plus "hasta el …" with an end date).
+- They can be paused and resumed. A paused one doesn't appear in **Próximos
+  ingresos** or in the **Ingreso fijo** select.
+- When it's deleted, its incomes are kept in Movements with the link set to
+  `null` and its allocations are deleted. If the default account is deleted,
+  it becomes `null`.
+
+| Frequency      | Asks for                                 | Due date                                       |
+| -------------- | ---------------------------------------- | ---------------------------------------------- |
+| `weekly`       | `day_of_week` (ISO: 1 Monday … 7 Sun.)   | that day of each week                          |
+| `biweekly`     | `day_of_month` and `second_day_of_month` | both days of each month (15 and 30 by default) |
+| `monthly`      | `day_of_month`                           | that day of each month                         |
+| `yearly`       | `day_of_month` and `month_of_year`       | that day and month of each year                |
+| `daily`        | nothing                                  | every day from `starts_on`                     |
+| `every_n_days` | `interval_days` (2 to 90)                | every N days counted from `starts_on`          |
+| `none`         | nothing                                  | no occurrences (projects, investments)         |
+
+- When choosing **Semanal** (weekly), the start date's weekday is proposed.
+- A biweekly income's second day must be greater than the first.
+- A day of the month that doesn't exist falls on the last day (30 →
+  February 28 or 29; 31 → April 30). If both days fall on the same date, it
+  counts as a single occurrence.
+- Occurrences aren't stored: `recurring_income_dates` calculates them (and
+  `incomeDueDates` in TS, with the same rule). The
+  `recurring_income_occurrences(workspace, from, to)` RPC returns them (only
+  active ones with a calendar) with `received_amount` = the sum of their
+  allocations. It also returns occurrences with allocations whose date no
+  longer fits the current calendar (the frequency or the days changed): they
+  keep showing on their date.
+
+### Receipts and allocations
+
+- A receipt is **a single** income in the account, even if it covers several
+  occurrences. Its amount is split in `recurring_income_allocations` (one row
+  per covered occurrence, with the allocated amount).
+- **Allocation:** from the source's oldest unreceived occurrence; each
+  occurrence receives what it's missing (the expected amount minus what
+  other receipts already allocated to it). Overdue ones go first; if there's
+  a surplus, it covers future occurrences, up to 12 ahead, and never beyond
+  `ends_on`. If there's still a surplus, the receipt is rejected with an
+  error on the amount field: "El monto cubre más de 12 ocurrencias futuras"
+  or "El monto supera lo que falta por recibir de este ingreso fijo".
+- The server allocates (`allocate_income_receipt`) and has the final say. A
+  `transactions` trigger calls it when a linked income is created and when
+  its amount, type or source changes, in the same transaction: if the
+  allocation fails, the movement isn't saved. It works the same for the app,
+  MCP and the importer. `allocateOldestFirst` (`src/libs/allocate.ts`)
+  applies the same rule on the client only for the preview.
+- `allocate_income_receipt` locks the source (`for update`): two receipts at
+  once don't allocate over the same thing.
+- **Sin fecha fija** (no fixed date) sources: the income is linked to the
+  source, without allocations.
+
+An occurrence's status (dates in `America/Bogota`):
+
+| Status              | Condition                                      | Tone    |
+| ------------------- | ---------------------------------------------- | ------- |
+| Recibido (received) | the allocations add up to the expected or more | success |
+| Abonado (partial)   | something allocated, but less than expected    | warning |
+| De hoy (today)      | no allocations and `due_on = today`            | warning |
+| Pendiente (pending) | no allocations and `due_on > today`            | neutral |
+| Atrasado (overdue)  | no allocations and `due_on < today`            | danger  |
+
+A partial occurrence shows "Recibió $ X de $ Y · Falta $ Z".
+
+### Page
+
+The same structure as Recurring expenses (SPEC 37):
+
+- **Month navigator** (`MonthNav`, `?month=YYYY-MM`): it doesn't go past the
+  current month or before the oldest `starts_on` among incomes with a
+  calendar. The title is "Próximos ingresos" on the current month and
+  "Ingresos de <mes>" on the others.
+- **Current month:** the month's occurrences and all unreceived or partial
+  ones from earlier months, from each source's start (no month cap).
+  **Previous month:** all of that month's occurrences with their status.
+- "Recibido $ X de $ Y" for the chosen month (what's received in excess on an
+  occurrence doesn't count above the expected amount).
+- "N atrasados · $ Z" (`OverdueIndicator`) in the heading: occurrences from
+  earlier months that are unreceived or partial and what they're missing. It
+  goes to the oldest one's month.
+- **Diaria** (daily) and **Cada N días** (every N days) sources go in one
+  summary row per source ("Diario · 18 de 30 días · Falta $ Z", plus "N
+  pendientes de meses anteriores" on the current month); their name opens
+  the Sheet. The others go one row per occurrence.
+- **Recibir** appears on every unreceived or partial occurrence (also on the
+  summary row). It opens the movement dialog on the Ingreso tab with the
+  source, its category, the default account (if still active), the name as
+  the description and, as the amount, what's missing from **all** the open
+  occurrences up to the row's. Everything is editable; the date is today.
+- **Sin fecha fija** lists the `none` sources with what was received in the
+  month and in the year, without statuses.
+- With figures hidden, the amounts on the page, the preview and the Sheet
+  show `***`.
+
+### Sheet per recurring income
+
+A click on the sources list row (or on a summary row's name) opens
+`RecurringIncomeSheet` (right on desktop, bottom sheet on mobile):
+
+- data (category, frequency, account, validity) and **Editar**, **Pausar** /
+  **Reanudar** and **Eliminar**;
+- "Recibido en <año>" (allocated to this year's occurrences) and "Por cobrar
+  a la fecha" (what's missing from the overdue or today's ones);
+- occurrences from `starts_on` until today plus the next one, the most recent
+  first: date, status, what was received and the movements covering it
+  (description, date and allocated amount). **Recibir** on the open ones (not
+  on a paused source);
+- 12 per page (31 for daily) and **Ver más**.
+
+### "Ingreso fijo" select
+
+- It's the first field of the movement dialog's Ingreso tab, Personal only.
+  It defaults to **Otro ingreso** (no link, as before) and lists the active
+  recurring incomes.
+- Choosing one prefills the expected amount, category, default account and
+  description ("Ingreso {name} · {period}" of the oldest open occurrence,
+  SPEC 41), only in fields that are empty or still have the previously
+  prefilled value.
+- A **preview** under the amount, with the same allocation the server will
+  do: "Cubre sáb 1 nov, sáb 8 nov · Abona $ 20.000 a sáb 15 nov" (with more
+  than 3 dates: "18 ocurrencias, del sáb 1 nov al mié 18 nov"), or the error
+  if there's a surplus. The occurrences it needs arrive in
+  `IncomeSourceOption` (`periods`, `futureLimited`), also in the quick
+  actions loader.
+- On save, the toast says which occurrences it was applied to.
+- **Editing** from Movements:
+  - without changing the select the link is kept; if the amount changes, it's
+    allocated again from the oldest unreceived occurrence, without counting
+    what that movement already had allocated (the preview accounts for it);
+  - another recurring income re-links and allocates in it;
+  - **Otro ingreso**, or turning the movement into an expense, removes the
+    link and deletes its allocations: the occurrences go back to their
+    calculated status.
+- Deleting the movement deletes its allocations (cascade).
+- Linked incomes count like any income: they don't change the score, budgets
+  or reports.
+
+### Security
+
+- RLS on `recurring_incomes` and `recurring_income_allocations`: `select`
+  with `is_workspace_owner`; `insert`, `update` and `delete` with
   `is_workspace_writable`.
-- `check_recurring_income` exige espacio Personal, categoría de ingreso del
-  sistema o del mismo espacio y cuenta del mismo espacio. Los checks de la
-  tabla exigen solo los campos de cada frecuencia.
-- `check_transaction_recurring_income` exige que el ingreso enlazado sea de
-  tipo `income` y del mismo espacio. Un movimiento no puede enlazar a la vez
-  un gasto fijo y un ingreso fijo.
-- `check_recurring_income_allocation` exige que el movimiento de una
-  asignación sea un ingreso del mismo espacio y de la misma fuente, que la
-  fuente tenga calendario y que `due_on` sea una fecha real suya
-  (`is_recurring_income_due_date`). La suma de las asignaciones de un
-  movimiento la cuadra `allocate_income_receipt`.
-- Las RPC son `security invoker`, con `search_path` vacío, y solo las ejecuta
-  `authenticated`.
-- **Migración desde SPEC 30:** cada ingreso con `recurring_income_due_on` pasó
-  a una asignación por su monto completo; luego se borraron esa columna y su
-  índice único.
+- `check_recurring_income` requires a Personal workspace, an income category
+  that's a system one or from the same workspace and an account from the same
+  workspace. The table's checks require only each frequency's fields.
+- `check_transaction_recurring_income` requires the linked income to be of
+  type `income` and from the same workspace. A movement can't link a
+  recurring expense and a recurring income at once.
+- `check_recurring_income_allocation` requires an allocation's movement to be
+  an income from the same workspace and the same source, the source to have a
+  calendar and `due_on` to be one of its real dates
+  (`is_recurring_income_due_date`). `allocate_income_receipt` balances the sum
+  of a movement's allocations.
+- The RPCs are `security invoker`, with an empty `search_path`, and only
+  `authenticated` runs them.
+- **Migration from SPEC 30:** each income with `recurring_income_due_on`
+  became an allocation for its full amount; then that column and its unique
+  index were dropped.
 
-## Metas de ahorro
+## Savings goals
 
-Página `/dashboard/personal/goals`. Una meta es algo para lo que el usuario
-aparta dinero: un viaje, un fondo de emergencia, una compra.
+The `/dashboard/personal/goals` page. A goal is something the user sets money
+aside for: a trip, an emergency fund, a purchase.
 
-- Los aportes son **independientes de los movimientos**: no cambian el
-  balance, los gastos, los presupuestos ni los reportes. El diálogo de aporte
-  lo dice: "Los aportes no cambian tu balance ni tus movimientos".
-- Un fondo de emergencia es una meta normal, sin tipo especial.
-- Las metas no se eliminan: se archivan y se pueden reactivar. La historia de
-  ahorro no se pierde.
+- Contributions are **independent of movements**: they don't change the
+  balance, expenses, budgets or reports. The contribution dialog says so:
+  "Los aportes no cambian tu balance ni tus movimientos".
+- An emergency fund is a normal goal, without a special type.
+- Goals aren't deleted: they're archived and can be reactivated. The savings
+  history isn't lost.
 
-### Modelo
+### Model
 
-- **Meta:** nombre (1 a 60 caracteres), monto objetivo (mismas reglas que
-  movimientos), fecha objetivo opcional, icono y color de las paletas de
-  categorías, y estado `active`, `completed` o `archived`.
-- La fecha objetivo debe ser posterior a hoy al crear la meta o al cambiarla.
-  Al editar otros campos, una fecha ya pasada se conserva.
-- **Aporte:** monto con signo en una sola tabla (`> 0` aporte, `< 0` retiro),
-  fecha hasta hoy (también antes de la creación de la meta) y nota opcional de
-  hasta 120 caracteres. En el formulario se elige Aporte o Retiro y el monto
-  se escribe positivo.
-- Los aportes se pueden editar y eliminar desde el historial, solo mientras la
-  meta está activa.
-- La RPC `goal_progress(workspace)` devuelve cada meta, en cualquier estado,
-  con `saved` (suma de sus aportes, 0 si no tiene) y `contributions_count`.
+- **Goal:** name (1 to 60 characters), target amount (same rules as
+  movements), optional target date, an icon and color from the category
+  palettes, and `active`, `completed` or `archived` status.
+- The target date must be after today when creating the goal or changing it.
+  When editing other fields, an already past date is kept.
+- **Contribution:** a signed amount in a single table (`> 0` contribution,
+  `< 0` withdrawal), a date up to today (also before the goal's creation)
+  and an optional note of up to 120 characters. In the form, Aporte or Retiro
+  is chosen and the amount is typed as positive.
+- Contributions can be edited and deleted from the history, only while the
+  goal is active.
+- The `goal_progress(workspace)` RPC returns each goal, in any status, with
+  `saved` (the sum of its contributions, 0 if none) and
+  `contributions_count`.
 
-### Cálculos
+### Calculations
 
-Fechas en `America/Bogota`.
+Dates in `America/Bogota`.
 
-| Valor                   | Cálculo                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------ |
-| Progreso                | `saved / target_amount`, en porcentaje truncado. Puede pasar de 100 %                      |
-| Faltante                | `max(target_amount − saved, 0)`                                                            |
-| Meses restantes         | Meses desde el mes siguiente al actual hasta el de `target_date`, contando ambos; mínimo 1 |
-| Aporte mensual sugerido | `faltante / meses restantes`. Solo con fecha y faltante > 0                                |
-| Inicio                  | Fecha de `created_at` en `America/Bogota`                                                  |
-| Esperado hoy            | `target_amount × (hoy − inicio) / (target_date − inicio)`, con tope en `target_amount`     |
+| Value                          | Calculation                                                                              |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| Progress                       | `saved / target_amount`, as a truncated percentage. It can go over 100 %                 |
+| Remaining                      | `max(target_amount − saved, 0)`                                                          |
+| Months left                    | Months from the month after the current one to `target_date`'s, counting both; minimum 1 |
+| Suggested monthly contribution | `remaining / months left`. Only with a date and remaining > 0                            |
+| Start                          | `created_at`'s date in `America/Bogota`                                                  |
+| Expected today                 | `target_amount × (today − start) / (target_date − start)`, capped at `target_amount`     |
 
-- Si `target_date ≤ inicio`, el esperado es `target_amount`.
-- Ejemplo: hoy 30 de octubre y fecha objetivo 15 de diciembre → 2 meses
-  restantes (noviembre y diciembre). Fecha objetivo en el mes actual → 1.
-- Ejemplo: "Viaje" de 3.000.000, creada el 1 de octubre con objetivo el 31 de
-  marzo. El 30 de octubre, con 500.000 va "En camino" y el aporte sugerido es
-  500.000 (2.500.000 / 5 meses). Con 400.000 va "En riesgo".
-- Avance lineal desde la creación, sin margen. Los ahorros previos se
-  registran como un primer aporte.
+- If `target_date ≤ start`, the expected amount is `target_amount`.
+- Example: today October 30 and target date December 15 → 2 months left
+  (November and December). A target date in the current month → 1.
+- Example: "Viaje" for 3,000,000, created on October 1 with a target of March 31. On October 30, with 500,000 it's "En camino" and the suggested
+  contribution is 500,000 (2,500,000 / 5 months). With 400,000 it's "En
+  riesgo".
+- Linear progress from creation, without margin. Previous savings are
+  recorded as a first contribution.
 
-### Estados
+### Statuses
 
-| Estado    | Condición                                            | Color  |
-| --------- | ---------------------------------------------------- | ------ |
-| Cumplida  | `status = 'completed'`                               | verde  |
-| Archivada | `status = 'archived'`                                | neutro |
-| En camino | activa, con fecha y `saved ≥ esperado hoy`           | verde  |
-| En riesgo | activa, con fecha y `saved < esperado hoy`           | ámbar  |
-| —         | activa sin fecha: sin etiqueta, "Sin fecha objetivo" | neutro |
+| Status               | Condition                                             | Color   |
+| -------------------- | ----------------------------------------------------- | ------- |
+| Cumplida (completed) | `status = 'completed'`                                | green   |
+| Archivada (archived) | `status = 'archived'`                                 | neutral |
+| En camino (on track) | active, with a date and `saved ≥ expected today`      | green   |
+| En riesgo (at risk)  | active, with a date and `saved < expected today`      | amber   |
+| —                    | active without a date: no label, "Sin fecha objetivo" | neutral |
 
-- Una meta activa con `target_date < hoy` y faltante > 0 está "En riesgo",
-  muestra "La fecha objetivo ya pasó" y su aporte sugerido es el faltante
-  completo.
-- Con `saved ≥ target_amount`, una meta activa muestra "¡Lo lograste!" y
-  "Marcar como cumplida" en lugar del aporte sugerido. Cumplirla es manual: un
-  retiro posterior no la reabre sin que el usuario lo note.
+- An active goal with `target_date < today` and remaining > 0 is "En riesgo",
+  shows "La fecha objetivo ya pasó" and its suggested contribution is the full
+  remaining amount.
+- With `saved ≥ target_amount`, an active goal shows "¡Lo lograste!" and
+  "Marcar como cumplida" instead of the suggested contribution. Completing it
+  is manual: a later withdrawal doesn't reopen it without the user noticing.
 
-### Transiciones
+### Transitions
 
-| Acción               | Desde                   | Hacia       | Efecto                 |
+| Action               | From                    | To          | Effect                 |
 | -------------------- | ----------------------- | ----------- | ---------------------- |
 | Marcar como cumplida | `active`                | `completed` | `completed_at = now()` |
 | Archivar             | `active`, `completed`   | `archived`  | `completed_at = null`  |
 | Reactivar            | `completed`, `archived` | `active`    | `completed_at = null`  |
 
-- Las metas cumplidas y archivadas van en la sección plegable "Cumplidas y
-  archivadas". No aceptan aportes y su Sheet es de solo lectura, con
-  "Reactivar". Al reactivarlas, sus aportes siguen intactos.
+- Completed and archived goals go in the collapsible "Cumplidas y
+  archivadas" section. They don't accept contributions and their Sheet is
+  read-only, with "Reactivar". When reactivated, their contributions remain
+  intact.
 
-### Página y Resumen
+### Page and Summary
 
-- Las metas activas se muestran en tarjetas, ordenadas por fecha objetivo (sin
-  fecha al final). Cada tarjeta abre un Sheet con el resumen, "Aportar",
-  "Retirar" y el historial de aportes.
-- **Widget del Resumen:** "Metas de ahorro" con hasta 3 metas activas, de
-  fecha más cercana primero, con barra, porcentaje, estado y "Ver todas". Como
-  los widgets de Gastos fijos y presupuestos, solo aparece cuando hay
-  movimientos.
+- Active goals are shown in cards, sorted by target date (without a date at
+  the end). Each card opens a Sheet with the summary, "Aportar", "Retirar" and
+  the contributions history.
+- **Summary widget:** "Metas de ahorro" with up to 3 active goals, the
+  nearest date first, with bar, percentage, status and "Ver todas". Like the
+  Recurring expenses and budgets widgets, it only appears when there are
+  movements.
 
-### Seguridad
+### Security
 
-- RLS en `savings_goals` y `goal_contributions` con `is_workspace_owner`. Sin
-  política `delete` en `savings_goals`: no hay forma de eliminar una meta desde
-  el cliente.
-- `goal_contributions` tiene `workspace_id` con FK compuesta
-  `(goal_id, workspace_id)` a la meta: un aporte siempre es del mismo espacio
-  que su meta.
-- Trigger `check_goal_contribution` (`before`): la meta debe estar activa (en
-  `delete`, la fila vieja), el aporte no cambia de meta y su fecha es ≤ hoy.
-  Bloquea la fila de la meta para serializar aportes concurrentes.
-- Trigger `check_goal_balance` (`after`): la suma de la meta nunca queda
-  negativa tras un retiro, una edición o un borrado ("No puedes retirar más de
-  lo ahorrado").
-- `goal_progress` es `security invoker` y solo la ejecuta `authenticated`.
+- RLS on `savings_goals` and `goal_contributions` with
+  `is_workspace_owner`. No `delete` policy on `savings_goals`: there's no way
+  to delete a goal from the client.
+- `goal_contributions` has `workspace_id` with a composite FK
+  `(goal_id, workspace_id)` to the goal: a contribution always belongs to the
+  same workspace as its goal.
+- The `check_goal_contribution` trigger (`before`): the goal must be active
+  (on `delete`, the old row), the contribution doesn't change goals and its
+  date is ≤ today. It locks the goal's row to serialize concurrent
+  contributions.
+- The `check_goal_balance` trigger (`after`): the goal's sum never goes
+  negative after a withdrawal, an edit or a deletion ("No puedes retirar más
+  de lo ahorrado").
+- `goal_progress` is `security invoker` and only `authenticated` runs it.
 
-## Tarjetas de crédito y deudas
+## Credit cards and debts
 
-Página `/dashboard/personal/debts`, con dos tabs en la URL: **Debo**
-(`?tab=debts`, por defecto) y **Me deben** (`?tab=receivables`). Un valor
-inválido de `tab` cae a Debo.
+The `/dashboard/personal/debts` page, with two tabs in the URL: **Debo** (I
+owe; `?tab=debts`, default) and **Me deben** (they owe me;
+`?tab=receivables`). An invalid `tab` value falls back to Debo.
 
-- Tres tipos en una sola tabla: **tarjeta de crédito**, **préstamo** y
-  **cuenta por cobrar** (lo que le deben al usuario). El tipo no cambia tras
-  crear la deuda.
-- Las compras con tarjeta son gastos al comprar (Movimientos). Por eso
-  **pagar la tarjeta no crea un movimiento**: contaría el mismo consumo dos
-  veces. El diálogo de pago de tarjeta lo dice. Con cuenta, el pago mueve
-  capital entre la cuenta y la tarjeta (ver "Pagos desde cuentas").
-- Un pago de préstamo puede crear un gasto en la categoría de sistema
-  "Deudas", y un abono de cuenta por cobrar un ingreso en "Cobros". La
-  descripción del movimiento se prellena y es editable (SPEC 41); si llega
-  vacía, la RPC usa "Pago <nombre>" / "Abono <nombre>". La casilla viene
-  marcada por defecto; se desmarca para cargar pagos antiguos sin inflar los
-  gastos.
-- Tarjetas y préstamos tienen una **cuenta por defecto** opcional
-  (`debts.account_id`, SPEC 41) que se prellena al registrar un pago.
-- El **Pago** de tarjeta o préstamo prellena el monto con lo que falta de la
-  cuota del ciclo (la vencida o la próxima sin cubrir). Sin cuota pendiente
-  o sin pago mínimo queda vacío; **Abono** y **Compra** arrancan vacíos. Lo
-  que escriba el usuario se respeta al cambiar de tab.
-- Las cuentas por cobrar también tienen **cuenta por defecto** opcional
-  (`debts.account_id`): se elige al crearlas o editarlas y se prellena como
-  "Cuenta que recibe" al cobrar, si sigue activa.
-- Las deudas no se eliminan: se marcan como pagadas, se archivan y se
-  reactivan. La historia de pagos no se pierde.
+- Three types in a single table: **credit card**, **loan** and **receivable**
+  (what's owed to the user). The type doesn't change after the debt is
+  created.
+- Card purchases are expenses when bought (Movements). That's why **paying
+  the card doesn't create a movement**: it would count the same spending
+  twice. The card payment dialog says so. With an account, the payment moves
+  capital between the account and the card (see "Payments from accounts").
+- A loan payment can create an expense in the "Deudas" system category, and a
+  receivable collection an income in "Cobros". The movement's description is
+  prefilled and editable (SPEC 41); if it arrives empty, the RPC uses "Pago
+  <name>" / "Abono <name>". The checkbox comes checked by default; it's
+  unchecked to load old payments without inflating expenses.
+- Cards and loans have an optional **default account**
+  (`debts.account_id`, SPEC 41) that's prefilled when recording a payment.
+- A card's or loan's **Pago** prefills the amount with what's missing from
+  the cycle's installment (the overdue one or the next uncovered one).
+  Without a pending installment or without a minimum payment it's left
+  empty; **Abono** and **Compra** start empty. Whatever the user types is
+  kept when switching tabs.
+- Receivables also have an optional **default account** (`debts.account_id`):
+  it's chosen when creating or editing them and prefilled as "Cuenta que
+  recibe" when collecting, if still active.
+- Debts aren't deleted: they're marked as paid, archived and reactivated.
+  The payment history isn't lost.
 
-### Modelo
+### Model
 
-- **Tarjeta:** nombre, entidad opcional, saldo inicial (≥ 0), cupo, día de
-  pago, y opcionales tasa con su tipo, pago mínimo, día de corte y cuota de
-  manejo con su día de cobro (ver "Cuota de manejo").
-- **Préstamo:** nombre, entidad opcional, saldo inicial (> 0), cuota, tasa
-  (obligatoria, 0 permitido) con su tipo, día de pago, y opcionales monto
-  original y plazo en meses (informativos).
-- **Cuenta por cobrar:** nombre y deudor opcional, sin tasa ni proyección.
-  Dos tipos de cobro (`schedule`), que se eligen al crear y no cambian:
-  - **Una vez** (`once`): monto (> 0) y fecha esperada opcional.
-  - **Mes a mes** (`monthly`): monto mensual, día de pago, fecha de inicio y
-    número de cuotas opcional. Ver "Me deben mes a mes".
-- **Tasa:** porcentaje con coma decimal (`28,5`), E.A. (máximo 200 %) o M.V.
-  (máximo 10 %).
-- **Entradas** (`debt_entries`): pagos (monto > 0) y ajustes (monto con
-  signo), con fecha hasta hoy y nota opcional de hasta 120 caracteres. Un
-  pago de préstamo o un abono puede enlazar su movimiento (`transaction_id`).
-- **Saldo:** no se guarda. Es `saldo inicial − Σ pagos + Σ ajustes + Σ avances
-  - Σ cuotas de manejo`. Así
-    editar un pago viejo no descuadra nada y el historial explica cada cambio.
-    El saldo nunca queda negativo ni hay saldo a favor.
-- **"Actualizar saldo":** el usuario escribe el saldo real (por ejemplo, el
-  del extracto) y se crea un ajuste por la diferencia. Si es 0, "El saldo ya
-  es ese". Corrige compras e intereses que el saldo no sube solo.
-- Editar un pago enlazado copia su monto, fecha y hora al movimiento;
-  eliminarlo elimina el movimiento. El pago es la fuente de verdad: desde
-  Movimientos, ese movimiento abre el diálogo del pago y eliminarlo borra los
-  dos (SPEC 26). `updateTransaction` y `deleteTransaction` lo rechazan.
+- **Card:** name, optional institution, opening balance (≥ 0), credit limit,
+  payment day, and optionally a rate with its type, minimum payment,
+  statement day and maintenance fee with its charge day (see "Maintenance
+  fee").
+- **Loan:** name, optional institution, opening balance (> 0), installment,
+  rate (required, 0 allowed) with its type, payment day, and optionally the
+  original amount and term in months (informational).
+- **Receivable:** name and optional debtor, without rate or projection. Two
+  collection types (`schedule`), chosen on creation and unchangeable:
+  - **Una vez** (once, `once`): amount (> 0) and optional expected date.
+  - **Mes a mes** (monthly, `monthly`): monthly amount, payment day, start
+    date and optional number of installments. See "Monthly receivables".
+- **Rate:** a percentage with a decimal comma (`28,5`), E.A. (effective
+  annual, at most 200 %) or M.V. (monthly, at most 10 %).
+- **Entries** (`debt_entries`): payments (amount > 0) and adjustments
+  (signed amount), with a date up to today and an optional note of up to 120
+  characters. A loan payment or a collection can link its movement
+  (`transaction_id`).
+- **Balance:** not stored. It's
+  `opening balance − Σ payments + Σ adjustments + Σ advances + Σ maintenance fees`.
+  That way editing an old payment doesn't throw anything off and the history
+  explains every change. The balance never goes negative and there's no
+  credit balance.
+- **"Actualizar saldo":** the user types the real balance (for example, the
+  statement's) and an adjustment for the difference is created. If it's 0,
+  "El saldo ya es ese". It corrects purchases and interest the balance
+  doesn't raise by itself.
+- Editing a linked payment copies its amount, date and time to the movement;
+  deleting it deletes the movement. The payment is the source of truth: from
+  Movements, that movement opens the payment's dialog and deleting it deletes
+  both (SPEC 26). `updateTransaction` and `deleteTransaction` reject it.
 
-### Editar movimientos de una deuda (SPEC 42)
+### Editing a debt's entries (SPEC 42)
 
-- **Un solo editor** (`DebtEntryDialog`, título **Editar movimiento**) para
-  cualquier movimiento de una deuda, desde el Sheet de la deuda y desde
-  Movimientos. Se guarda **como si se registrara de nuevo**: también cambia
-  el tipo.
-- **Tipo** (selector con una línea de ayuda por opción):
-  - Tarjeta: **Pago**, **Abono** (pago extra a capital), **Compra**,
-    **Avance**, **Cuota de manejo** y **Ajuste**.
-  - Préstamo: **Pago**, **Abono** y **Ajuste**.
-  - Me deben: **Cobro** y **Ajuste**. Una mensual solo **Cobro** (un ajuste
-    viejo conserva la opción).
-- **Campos según el tipo** (los que no aplican no se muestran ni se
-  guardan):
-  - Todos: monto, fecha, hora y nota.
-  - Ajuste: **Sube | Baja** el saldo; el monto va sin signo.
-  - Pago o abono de tarjeta: cuenta que paga (opcional; vive en el abono).
-  - Pago o abono de préstamo, cobro de Me deben: **Registrar como gasto /
-    ingreso**; con él, cuenta (obligatoria), descripción y categoría.
-  - Compra: cuotas. Avance: cuenta que recibe (obligatoria), cuotas,
-    descripción y categoría del ingreso.
-  - Si al cambiar de tipo falta un dato obligatorio, el formulario lo dice
-    ("Para guardar como avance, completa la cuenta") y el servidor marca el
-    campo.
-- **¿Ya lo registraste?** Si el tipo nuevo lleva movimiento (o es un pago de
-  tarjeta que antes no era pago), se buscan gastos o ingresos sueltos del
-  mismo monto a ±7 días (`findLinkableTransactions`). Elegir uno adopta su
-  cuenta, fecha y descripción: un préstamo, Me deben o avance lo enlaza; un
-  pago de tarjeta lo borra (el pago ya descuenta de la cuenta) y pasa su
-  descripción a la nota. Sin candidatos no se muestra.
-- Debajo, el efecto: **Saldo de la deuda: antes → después** y qué pasa con
-  la cuenta (sale, entra, no toca tus cuentas o "su movimiento se elimina").
-- RPC `update_debt_entry` (`security invoker`, todo por RLS) en una sola
-  transacción: valida tipo, monto y cuenta; crea, reutiliza (si sigue siendo
-  del mismo tipo), enlaza o borra el movimiento; guarda la cuenta del pago
-  de tarjeta en el abono; las cuotas solo en compras y avances; una cuota de
-  manejo automática deja de serlo al cambiar de tipo; en una mensual de Me
-  deben el cobro se reparte de nuevo (SPEC 39). `check_debt_entry` ya no
-  restringe el cambio de tipo: el resultado pasa por las mismas reglas y
-  `check_debt_balance` revisa el saldo.
-- Registrar ofrece los mismos tipos (SPEC 46): **Registrar movimiento**
-  (botón del Sheet, **Más → Movimiento de deuda** y tab **Deuda**) tiene el
-  select **Tipo** del editor con Pago, Abono, Compra, Avance, Cuota de manejo
-  y Ajuste en tarjetas, y Pago, Abono y Ajuste en préstamos. Pago y Abono van
-  por `record_debt_payment`; Compra y Avance por `record_card_advance` (el
-  Avance exige la cuenta que recibe); Cuota de manejo y Ajuste (con **Sube** /
-  **Baja**) se insertan sin cuenta ni movimiento (`recordDebtCharge`). Con
-  saldo 0, una tarjeta igual puede registrar compras y cargos.
-  **Actualizar saldo** sigue igual (el saldo real crea un ajuste por la
-  diferencia).
-- Una deuda pagada o archivada no permite editar. No hay edición en lote ni
-  buscador libre de movimientos. El MCP edita pagos con
-  `updatePaymentEntry` (sin cambio de tipo).
+- **A single editor** (`DebtEntryDialog`, titled **Editar movimiento**) for
+  any debt entry, from the debt's Sheet and from Movements. It saves **as if
+  recording again**: the type changes too.
+- **Type** (a selector with a help line per option):
+  - Card: **Pago**, **Abono** (extra payment to principal), **Compra**
+    (purchase), **Avance** (cash advance), **Cuota de manejo** (maintenance
+    fee) and **Ajuste** (adjustment).
+  - Loan: **Pago**, **Abono** and **Ajuste**.
+  - Receivable: **Cobro** (collection) and **Ajuste**. A monthly one only
+    **Cobro** (an old adjustment keeps the option).
+- **Fields by type** (those that don't apply aren't shown or saved):
+  - All: amount, date, time and note.
+  - Adjustment: **Sube | Baja** (raise | lower) the balance; the amount is
+    unsigned.
+  - Card payment or extra payment: paying account (optional; it lives on the
+    entry).
+  - Loan payment or extra payment, receivable collection: **Registrar como
+    gasto / ingreso**; with it, account (required), description and
+    category.
+  - Purchase: installments. Advance: receiving account (required),
+    installments, the income's description and category.
+  - If a required value is missing when changing type, the form says so
+    ("Para guardar como avance, completa la cuenta") and the server marks the
+    field.
+- **¿Ya lo registraste?** (Did you already record it?) If the new type
+  carries a movement (or it's a card payment that wasn't a payment before),
+  standalone expenses or incomes of the same amount within ±7 days are
+  searched (`findLinkableTransactions`). Choosing one adopts its account,
+  date and description: a loan, receivable or advance links it; a card
+  payment deletes it (the payment already deducts from the account) and moves
+  its description to the note. Without candidates it isn't shown.
+- Below, the effect: **Saldo de la deuda: antes → después** and what happens
+  to the account (out, in, doesn't touch your accounts or "su movimiento se
+  elimina").
+- The `update_debt_entry` RPC (`security invoker`, all through RLS) in a
+  single transaction: it validates type, amount and account; creates, reuses
+  (if it's still the same type), links or deletes the movement; stores the
+  card payment's account on the entry; installments only on purchases and
+  advances; an automatic maintenance fee stops being one when the type
+  changes; on a monthly receivable the collection is allocated again
+  (SPEC 39). `check_debt_entry` no longer restricts the type change: the
+  result goes through the same rules and `check_debt_balance` checks the
+  balance.
+- Recording offers the same types (SPEC 46): **Registrar movimiento** (the
+  Sheet's button, **Más → Movimiento de deuda** and the **Deuda** tab) has
+  the editor's **Tipo** select with Pago, Abono, Compra, Avance, Cuota de
+  manejo and Ajuste on cards, and Pago, Abono and Ajuste on loans. Pago and
+  Abono go through `record_debt_payment`; Compra and Avance through
+  `record_card_advance` (Avance requires the receiving account); Cuota de
+  manejo and Ajuste (with **Sube** / **Baja**) are inserted without an
+  account or movement (`recordDebtCharge`). With a 0 balance, a card can
+  still record purchases and charges. **Actualizar saldo** stays the same
+  (the real balance creates an adjustment for the difference).
+- A paid or archived debt can't be edited. There's no bulk editing or free
+  search of entries. MCP edits payments with `updatePaymentEntry` (no type
+  change).
 
-### Compras a cuotas y ajustes de tarjeta (SPEC 42, parte 2)
+### Installment purchases and card adjustments (SPEC 42, part 2)
 
-- **Compra o avance** (`kind = 'advance'`): sube el saldo de la tarjeta. Sin
-  cuenta es una **compra**; con cuenta es un **avance** y entra a la cuenta
-  como ingreso "Avance de tarjeta" (SPEC 36). El historial dice "Compra" o
-  "Avance" según tenga cuenta. Se registra desde **Registrar movimiento → Compra** o **→ Avance**.
-- **Cuotas** (`debt_entries.installments`, opcional, 1 a 48; vacío = sin
-  cuotas). Solo compras y avances de tarjeta.
-  - Cada compra a N cuotas aporta `monto / N` (redondeado a centavos) al
-    pago de cada uno de los N ciclos siguientes a su fecha. El primer ciclo
-    es el primer vencimiento posterior a la compra; con día de corte, el
-    primer vencimiento posterior al primer corte que la incluye
-    (`card_installment_start`, misma regla en `installmentStartMonth`).
-  - **Pago del mes** de una tarjeta: `max(pago mínimo, Σ cuotas del ciclo)`;
-    sin mínimo ni cuotas no hay pago del mes. `debt_overview` devuelve
-    `installments_due_current` (próximo vencimiento) e
-    `installments_due_previous` (el anterior, para "Vencido"). Sin compras a
-    cuotas todo sigue igual. Sin intereses por cuota: la proyección usa el
-    pago del mes resultante.
-  - El historial muestra "a 3 cuotas · 2 de 3" (la cuota del próximo
-    vencimiento) o "a 3 cuotas · pagada"; el Sheet, "Pago del mes · $ X de
+- **Purchase or advance** (`kind = 'advance'`): raises the card's balance.
+  Without an account it's a **purchase**; with an account it's an
+  **advance** and enters the account as an "Avance de tarjeta" income
+  (SPEC 36). The history says "Compra" or "Avance" depending on whether it
+  has an account. It's recorded from **Registrar movimiento → Compra** or
+  **→ Avance**.
+- **Installments** (`debt_entries.installments`, optional, 1 to 48; empty =
+  no installments). Card purchases and advances only.
+  - Each purchase in N installments contributes `amount / N` (rounded to
+    cents) to the payment of each of the N cycles after its date. The first
+    cycle is the first due date after the purchase; with a statement day, the
+    first due date after the first statement that includes it
+    (`card_installment_start`, the same rule in `installmentStartMonth`).
+  - A card's **monthly payment**:
+    `max(minimum payment, Σ the cycle's installments)`; without a minimum or
+    installments there's no monthly payment. `debt_overview` returns
+    `installments_due_current` (next due date) and
+    `installments_due_previous` (the previous one, for "Vencido"). Without
+    installment purchases everything stays the same. No interest per
+    installment: the projection uses the resulting monthly payment.
+  - The history shows "a 3 cuotas · 2 de 3" (the next due date's
+    installment) or "a 3 cuotas · pagada"; the Sheet, "Pago del mes · $ X de
     compras a cuotas".
-- Editar una compra o avance (monto, fecha, hora, nota, cuotas y cuenta) o
-  pasar un ajuste a compra, avance o cuota de manejo se hace en el editor
-  único de arriba. `update_card_advance` sigue disponible para el MCP: con
-  cuenta y sin ingreso lo crea y lo enlaza (también en los avances anteriores
-  a SPEC 36); sin cuenta, la compra pierde su ingreso.
-- **Gastos e ingresos fijos:** en el historial de su Sheet, cada pago o cobro
-  registrado tiene **Editar** (`TransactionDialog` de ese movimiento) y
-  **Eliminar** (el periodo vuelve a por pagar, o a parcial en un ingreso con
-  varios cobros, SPEC 38). Es el mismo movimiento que en Movimientos.
-- El check `debt_entries_transaction_kind` deja enlazar movimiento a pagos y
-  avances. El de SPEC 06 solo lo permitía en pagos, así que el avance con
-  ingreso de SPEC 36 no se podía guardar: la migración lo corrige y vuelve a
-  convertir los avances con la cuenta en el abono.
+- Editing a purchase or advance (amount, date, time, note, installments and
+  account) or turning an adjustment into a purchase, advance or maintenance
+  fee is done in the single editor above. `update_card_advance` is still
+  available for MCP: with an account and no income it creates and links it
+  (also on advances from before SPEC 36); without an account, the purchase
+  loses its income.
+- **Recurring expenses and incomes:** in their Sheet's history, each recorded
+  payment or receipt has **Editar** (that movement's `TransactionDialog`) and
+  **Eliminar** (the period goes back to unpaid, or to partial for an income
+  with several receipts, SPEC 38). It's the same movement as in Movements.
+- The `debt_entries_transaction_kind` check allows linking a movement to
+  payments and advances. SPEC 06's only allowed it on payments, so SPEC 36's
+  advance with income couldn't be saved: the migration fixes it and converts
+  advances with the account on the entry again.
 
-### Ciclo de pago
+### Payment cycle
 
-Tarjetas y préstamos. Fechas en `America/Bogota`. El vencimiento de cada mes
-es `due_day`; si el día no existe en el mes, cae en el último día del mes
-(igual que los gastos fijos).
+Cards and loans. Dates in `America/Bogota`. Each month's due date is
+`due_day`; if the day doesn't exist in the month, it falls on the month's last
+day (just like recurring expenses).
 
-| Fecha  | Cálculo                                        |
-| ------ | ---------------------------------------------- |
-| `D_n`  | Primer vencimiento ≥ hoy (próximo vencimiento) |
-| `D_b`  | Vencimiento anterior a `D_n`                   |
-| `D_bb` | Vencimiento anterior a `D_b`                   |
-| Ciclo  | Σ pagos con fecha en `(D_b, hoy]`              |
-| Previo | Σ pagos con fecha en `(D_bb, D_b]`             |
+| Date     | Calculation                            |
+| -------- | -------------------------------------- |
+| `D_n`    | First due date ≥ today (next due date) |
+| `D_b`    | The due date before `D_n`              |
+| `D_bb`   | The due date before `D_b`              |
+| Cycle    | Σ payments dated in `(D_b, today]`     |
+| Previous | Σ payments dated in `(D_bb, D_b]`      |
 
-- Ejemplo: hoy 30 de octubre y día de pago 5 → `D_n` 5 de noviembre, `D_b` 5
-  de octubre, `D_bb` 5 de septiembre. Con día de pago 31 → `D_n` 31 de
-  octubre; los de noviembre y febrero caen el 30 y el 28.
+- Example: today October 30 and payment day 5 → `D_n` November 5, `D_b`
+  October 5, `D_bb` September 5. With payment day 31 → `D_n` October 31;
+  November's and February's fall on the 30th and the 28th.
 
-### Cálculos
+### Calculations
 
-| Valor              | Cálculo                                                                        |
-| ------------------ | ------------------------------------------------------------------------------ |
-| Tasa mensual `r`   | E.A.: `(1 + i/100)^(1/12) − 1`. M.V.: `i/100`. Sin tasa: 0                     |
-| Pago requerido     | `min(cuota o pago mínimo, saldo)`. Tarjeta sin pago mínimo: no hay             |
-| Utilización        | `saldo / cupo`, en porcentaje truncado. Puede pasar de 100 %                   |
-| Utilización global | `Σ saldos / Σ cupos` de las tarjetas activas                                   |
-| Deuda total        | `Σ saldo` de tarjetas y préstamos activos                                      |
-| Te deben           | `Σ saldo` de cuentas por cobrar activas, sin las mensuales indefinidas         |
-| Interés del mes    | `saldo × r` por deuda (en centavos); el encabezado suma las activas            |
-| % pagado           | `(monto original − saldo) / monto original`, solo préstamos con monto original |
-| % cobrado          | `(monto inicial − saldo) / monto inicial`                                      |
+| Value               | Calculation                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| Monthly rate `r`    | E.A.: `(1 + i/100)^(1/12) − 1`. M.V.: `i/100`. No rate: 0                           |
+| Required payment    | `min(installment or minimum payment, balance)`. A card without a minimum: none      |
+| Utilization         | `balance / limit`, as a truncated percentage. It can go over 100 %                  |
+| Overall utilization | `Σ balances / Σ limits` of active cards                                             |
+| Total debt          | `Σ balance` of active cards and loans                                               |
+| Owed to you         | `Σ balance` of active receivables, without the open-ended monthly ones              |
+| Month's interest    | `balance × r` per debt (in cents); the header adds up the active ones               |
+| % paid              | `(original amount − balance) / original amount`, only loans with an original amount |
+| % collected         | `(opening amount − balance) / opening amount`                                       |
 
-- Ejemplo: 26,82 % E.A. ≈ 2 % mensual.
+- Example: 26.82 % E.A. ≈ 2 % monthly.
 
-### Proyección
+### Projection
 
-Tarjetas y préstamos activos con saldo > 0.
+Active cards and loans with a balance > 0.
 
-- Pago `P`: la cuota del préstamo o el pago mínimo de la tarjeta. En el
-  simulador "Si pagaras X al mes" del Sheet, el valor que escribe el usuario
-  (no guarda nada).
-- Mes a mes desde `D_n`: `interés = saldo × r` (redondeado a centavos),
-  `saldo = saldo + interés − P`, hasta llegar a 0, con tope de 600 meses.
-- Resultado: meses `n`, mes de pago total (mes de `D_n` + `n − 1`) e
-  intereses totales. La tarjeta muestra "Terminas en octubre de 2027"; el
-  Sheet, los tres valores.
-- `P ≤ saldo × r`: "Con este pago la deuda no baja". Tope: "Más de 50 años".
-  Tarjeta sin tasa: sin intereses, con el aviso "Sin tasa, la proyección no
-  incluye intereses". Tarjeta sin pago mínimo: "Agrega el pago mínimo para
-  ver la proyección" (el simulador sí funciona).
-- Ejemplo: saldo 1.000.000, 2 % M.V., cuota 100.000, `D_n` 15 de noviembre
-  de 2026 → 12 meses, termina en octubre de 2027, intereses `$ 127.033`.
-- No usa el promedio de pagos reales ni el plazo del préstamo.
+- Payment `P`: the loan's installment or the card's minimum payment. In the
+  Sheet's "Si pagaras X al mes" (if you paid X a month) simulator, the value
+  the user types (it saves nothing).
+- Month by month from `D_n`: `interest = balance × r` (rounded to cents),
+  `balance = balance + interest − P`, until reaching 0, capped at 600 months.
+- Result: months `n`, the payoff month (`D_n`'s month + `n − 1`) and total
+  interest. The card shows "Terminas en octubre de 2027"; the Sheet, all
+  three values.
+- `P ≤ balance × r`: "Con este pago la deuda no baja". Cap: "Más de 50 años".
+  A card without a rate: no interest, with the notice "Sin tasa, la
+  proyección no incluye intereses". A card without a minimum payment:
+  "Agrega el pago mínimo para ver la proyección" (the simulator does work).
+- Example: balance 1,000,000, 2 % M.V., installment 100,000, `D_n` November
+  15, 2026 → 12 months, ends in October 2027, interest `$ 127.033`.
+- It doesn't use the average of real payments or the loan's term.
 
-### Estados
+### Statuses
 
-Estado del próximo pago (tarjetas y préstamos activos con saldo > 0 y pago
-requerido), evaluado en este orden:
+The next payment's status (active cards and loans with a balance > 0 and a
+required payment), evaluated in this order:
 
-| Estado    | Condición                                                                      | Fecha | Color  |
-| --------- | ------------------------------------------------------------------------------ | ----- | ------ |
-| Vencido   | ciclo previo < requerido, ciclo actual < requerido y la deuda existía en `D_b` | `D_b` | rojo   |
-| Pagado    | ciclo actual ≥ requerido                                                       | `D_n` | verde  |
-| Hoy       | `D_n = hoy`                                                                    | `D_n` | ámbar  |
-| Pendiente | el resto                                                                       | `D_n` | neutro |
+| Status              | Condition                                                                         | Date  | Color   |
+| ------------------- | --------------------------------------------------------------------------------- | ----- | ------- |
+| Vencido (overdue)   | previous cycle < required, current cycle < required and the debt existed on `D_b` | `D_b` | red     |
+| Pagado (paid)       | current cycle ≥ required                                                          | `D_n` | green   |
+| Hoy (today)         | `D_n = today`                                                                     | `D_n` | amber   |
+| Pendiente (pending) | the rest                                                                          | `D_n` | neutral |
 
-- "La deuda existía en `D_b`": su fecha de creación en `America/Bogota` ≤
-  `D_b`. Una deuda recién creada no aparece vencida.
-- Un pago tardío (después de `D_b`) quita el "Vencido" y cuenta para el ciclo
-  actual, así que puede marcarlo "Pagado". La app no reparte pagos entre
-  ciclos.
-- Los **abonos extra** (`debt_entries.is_extra_payment`) no cuentan para el
-  ciclo: bajan el saldo, pero el próximo pago sigue "Pendiente" hasta que se
-  registra un **Pago**. Ver "Abono extra".
-- Una tarjeta sin pago mínimo muestra solo la fecha, sin estado.
+- "The debt existed on `D_b`": its creation date in `America/Bogota` ≤
+  `D_b`. A newly created debt doesn't show as overdue.
+- A late payment (after `D_b`) removes "Vencido" and counts toward the
+  current cycle, so it can mark it "Pagado". The app doesn't split payments
+  across cycles.
+- **Extra payments** (`debt_entries.is_extra_payment`) don't count toward the
+  cycle: they lower the balance, but the next payment stays "Pendiente" until
+  a **Pago** is recorded. See "Extra payment".
+- A card without a minimum payment only shows the date, without a status.
 
-Utilización de una tarjeta (los umbrales siguen la referencia usual de las
-centrales de riesgo):
+A card's utilization (the thresholds follow credit bureaus' usual
+reference):
 
-| Rango       | Etiqueta  | Color |
-| ----------- | --------- | ----- |
-| < 30 %      | Saludable | verde |
-| 30 % – 69 % | Moderada  | ámbar |
-| ≥ 70 %      | Alta      | rojo  |
+| Range       | Label               | Color |
+| ----------- | ------------------- | ----- |
+| < 30 %      | Saludable (healthy) | green |
+| 30 % – 69 % | Moderada (moderate) | amber |
+| ≥ 70 %      | Alta (high)         | red   |
 
-Etiquetas de la deuda:
+Debt labels:
 
-| Estado                           | Tarjeta o préstamo | Cuenta por cobrar | Color  |
-| -------------------------------- | ------------------ | ----------------- | ------ |
-| `paid`                           | Pagada             | Cobrada           | verde  |
-| `archived`                       | Archivada          | Archivada         | neutro |
-| activa con fecha esperada pasada | —                  | Vencida           | ámbar  |
-| activa con saldo 0               | Saldo en cero      | Saldo en cero     | verde  |
+| Status                           | Card or loan  | Receivable    | Color   |
+| -------------------------------- | ------------- | ------------- | ------- |
+| `paid`                           | Pagada        | Cobrada       | green   |
+| `archived`                       | Archivada     | Archivada     | neutral |
+| active with a past expected date | —             | Vencida       | amber   |
+| active with a 0 balance          | Saldo en cero | Saldo en cero | green   |
 
-Una cuenta mensual indefinida nunca muestra "Saldo en cero": arranca en 0 sin
-estar cobrada.
+An open-ended monthly receivable never shows "Saldo en cero": it starts at 0
+without being collected.
 
-### Transiciones
+### Transitions
 
-| Acción             | Desde              | Hacia      | Condición | Efecto              |
+| Action             | From               | To         | Condition | Effect              |
 | ------------------ | ------------------ | ---------- | --------- | ------------------- |
-| Marcar como pagada | `active`           | `paid`     | saldo 0   | `closed_at = now()` |
+| Marcar como pagada | `active`           | `paid`     | balance 0 | `closed_at = now()` |
 | Archivar           | `active`, `paid`   | `archived` | —         | `closed_at = null`  |
 | Reactivar          | `paid`, `archived` | `active`   | —         | `closed_at = null`  |
 
-- El cierre es manual: una tarjeta en 0 se puede seguir usando. Con saldo > 0,
-  "Marcar como pagada" falla con "La deuda aún tiene saldo".
-- Archivar con saldo pide confirmación: "Esta deuda tiene saldo. Al
+- Closing is manual: a card at 0 can still be used. With a balance > 0,
+  "Marcar como pagada" fails with "La deuda aún tiene saldo".
+- Archiving with a balance asks for confirmation: "Esta deuda tiene saldo. Al
   archivarla sale de los totales y de los próximos pagos."
-- Pagadas, cobradas y archivadas van en las secciones plegables "Pagadas y
-  archivadas" y "Cobradas y archivadas". No cuentan en totales, utilización,
-  interés, próximos pagos ni Resumen. No aceptan pagos ni ajustes y su Sheet
-  es de solo lectura, con "Reactivar". Al reactivarlas, su historial sigue
-  intacto.
+- Paid, collected and archived ones go in the collapsible "Pagadas y
+  archivadas" and "Cobradas y archivadas" sections. They don't count in
+  totals, utilization, interest, upcoming payments or Summary. They don't
+  accept payments or adjustments and their Sheet is read-only, with
+  "Reactivar". When reactivated, their history stays intact.
 
-### Página y Resumen
+### Page and Summary
 
-- **Debo:** totales (deuda total, utilización global, interés estimado del
-  mes), "Próximos pagos" (vencidos primero y luego por fecha) y una tarjeta
-  por deuda activa, ordenadas por próximo vencimiento.
-- **Me deben:** total "Te deben" y una tarjeta por cuenta activa, ordenadas
-  por fecha esperada (sin fecha al final; las mes a mes no tienen fecha
-  esperada).
-- Cada tarjeta abre un Sheet con el detalle, la proyección y el simulador,
-  "Registrar movimiento" (o "Registrar abono"), "Actualizar saldo" y el historial
-  de pagos y ajustes, editable mientras la deuda está activa.
-- **Widget del Resumen:** "Deudas" con la deuda total, la utilización global
-  (si hay tarjetas activas) y hasta 3 próximos pagos, vencidos primero, con
-  "Ver todas". Las cuentas por cobrar no aparecen. Como los demás widgets,
-  solo se muestra cuando hay movimientos.
+- **Debo:** totals (total debt, overall utilization, the month's estimated
+  interest), "Próximos pagos" (overdue first and then by date) and one card
+  per active debt, sorted by next due date.
+- **Me deben:** the "Te deben" total and one card per active receivable,
+  sorted by expected date (without a date at the end; monthly ones have no
+  expected date).
+- Each card opens a Sheet with the detail, the projection and the simulator,
+  "Registrar movimiento" (or "Registrar abono"), "Actualizar saldo" and the
+  history of payments and adjustments, editable while the debt is active.
+- **Summary widget:** "Deudas" with total debt, overall utilization (if there
+  are active cards) and up to 3 upcoming payments, overdue first, with "Ver
+  todas". Receivables don't appear. Like the other widgets, it only shows
+  when there are movements.
 
-### Me deben mes a mes (SPEC 28)
+### Monthly receivables (SPEC 28)
 
-Para quien paga una cuota fija cada mes (un arriendo, una cuota acordada con
-un familiar). Es una cuenta por cobrar con `schedule = 'monthly'`: hereda el
-Sheet, el archivo, los cobros con cuenta, Movimientos y la edición de SPEC 26.
+For someone who pays a fixed installment every month (rent, an installment
+agreed with a relative). It's a receivable with `schedule = 'monthly'`: it
+inherits the Sheet, archiving, collections with an account, Movements and
+SPEC 26's editing.
 
-- **Crear:** el diálogo de cuenta por cobrar tiene tabs **Una vez | Mes a
-  mes** solo al crear. Mes a mes pide nombre, deudor (opcional), **monto
-  mensual** (`installment`), **día de pago** 1–31 (`due_day`), **fecha de
-  inicio** (`starts_on`) y **número de cuotas** opcional (`term_months`;
-  vacío = indefinida). Al editar se muestran los campos del tipo guardado; el
-  tipo de cobro no cambia (`check_debt_update`).
-- **Saldo:** con número de cuotas, `opening_balance = monto mensual ×
-cuotas` y el saldo baja con cada cobro. Indefinida: `opening_balance = 0`,
-  sin saldo total; no suma en "Te deben" ni valida saldo negativo.
-- **Cuotas:** una por mes desde el mes de inicio hasta el mes siguiente al
-  actual o la última cuota, lo que llegue primero. Si hay un cobro de una
-  cuota posterior (un adelanto), la lista llega hasta ella. El día de pago
-  cae en el último día del mes si el mes es más corto (31 → 30 de abril, 28 o
-  29 de febrero).
-- **Estados** (calculados en `receivable-schedule.ts`, no guardados; fechas en
+- **Create:** the receivable dialog has **Una vez | Mes a mes** tabs only
+  when creating. Mes a mes asks for name, debtor (optional), **monthly
+  amount** (`installment`), **payment day** 1–31 (`due_day`), **start date**
+  (`starts_on`) and an optional **number of installments** (`term_months`;
+  empty = open-ended). When editing, the saved type's fields are shown; the
+  collection type doesn't change (`check_debt_update`).
+- **Balance:** with a number of installments,
+  `opening_balance = monthly amount × installments` and the balance drops
+  with each collection. Open-ended: `opening_balance = 0`, no total balance;
+  it doesn't add to "Te deben" or validate a negative balance.
+- **Installments:** one per month from the start month until the month after
+  the current one or the last installment, whichever comes first. If there's
+  a collection for a later installment (an advance), the list reaches it. The
+  payment day falls on the month's last day if the month is shorter (31 →
+  April 30, February 28 or 29).
+- **Statuses** (calculated in `receivable-schedule.ts`, not stored; dates in
   `America/Bogota`):
 
-  | Estado    | Condición                                     | Color    |
-  | --------- | --------------------------------------------- | -------- |
-  | Pagada    | sus abonos suman el valor de la cuota o más   | verde    |
-  | Abonada   | tiene abonos, pero suman menos que el valor   | amarillo |
-  | Atrasada  | sin abonos y la fecha de pago ya pasó         | rojo     |
-  | Pendiente | sin abonos y la fecha de pago es hoy o futura | neutro   |
+  | Status              | Condition                                             | Color   |
+  | ------------------- | ----------------------------------------------------- | ------- |
+  | Pagada (paid)       | its collections add up to the installment or more     | green   |
+  | Abonada (partial)   | it has collections, but they add up to less           | yellow  |
+  | Atrasada (overdue)  | no collections and the payment date has passed        | red     |
+  | Pendiente (pending) | no collections and the payment date is today or later | neutral |
 
-- **Abonos parciales (SPEC 29):** una cuota admite varios abonos. Una
-  abonada muestra lo abonado, lo que falta y **Abonar** (prellenado con lo
-  que falta). Una abonada con la fecha de pago ya pasada cuenta como
-  atrasada en el badge de la tarjeta.
-- **Valor de la cuota en el tiempo (SPEC 29):** en una indefinida, el valor
-  puede cambiar (sube una suscripción). `receivable_installment_history`
-  guarda los valores anteriores: cada fila dice "hasta `through_period` la
-  cuota valía `amount`". El valor de un mes es el de la fila con el menor
-  `through_period` ≥ mes; sin fila, `installment`. Al editar el monto de una
-  indefinida que empezó antes de este mes, el valor anterior se guarda hasta
-  el mes pasado, así los meses ya corridos no quedan cortos.
-- **Por cobrar a la fecha:** la tarjeta de una indefinida muestra lo que
-  falta de las cuotas hasta el mes actual, y "Te deben" lo suma.
+- **Partial collections (SPEC 29):** an installment accepts several
+  collections. A partial one shows what was collected, what's missing and
+  **Abonar** (prefilled with what's missing). A partial one with the payment
+  date already past counts as overdue in the card's badge.
+- **Installment value over time (SPEC 29):** on an open-ended one, the value
+  can change (a subscription goes up). `receivable_installment_history`
+  keeps the previous values: each row says "until `through_period` the
+  installment was worth `amount`". A month's value is that of the row with
+  the smallest `through_period` ≥ month; without a row, `installment`. When
+  editing the amount of an open-ended one that started before this month, the
+  previous value is stored up to last month, so months already elapsed don't
+  come up short.
+- **Por cobrar a la fecha:** an open-ended one's card shows what's missing
+  from the installments up to the current month, and "Te deben" adds it.
 
-- **Cobrar:** ver [Cobro de Me deben](#cobro-de-me-deben-spec-39). **Marcar
-  pagada** o **Abonar** en una cuota abre el cobro en **Una cuota** con esa
-  cuota y lo que le falta prellenados.
-- **Editar o eliminar** un cobro (desde el Historial o desde Movimientos):
-  cambiar el monto lo reparte de nuevo desde la cuota no pagada más antigua;
-  eliminarlo devuelve las cuotas a su estado calculado.
-- **Sheet:** sección **Cuotas** (las últimas 12 y **Ver más**), con mes,
-  estado, "Vence el …" o "Pagada el …" y el monto cobrado. Si una cuota
-  tiene varios abonos o uno repartido, los lista: "$ 4.700 · parte de un pago
-  de $ 20.000 del 12 nov". **Registrar cobro** abre el cobro; sin
-  "Actualizar saldo". Con número de cuotas
-  muestra el saldo, la barra de % cobrado y "N de M cuotas cobradas";
-  indefinida, el monto mensual y lo cobrado en el año.
-- **Tarjeta:** con número de cuotas, saldo y "Mensual"; indefinida, el monto
-  mensual "al mes" y lo cobrado en el año. Además, la próxima cuota y un badge
-  "N cuotas atrasadas". Sin "Actualizar saldo" en el menú.
-- **Fin:** con número de cuotas, al cobrar la última el saldo llega a 0 y se
-  marca como cobrada como cualquier cuenta por cobrar. Indefinida: sigue
-  activa hasta que el usuario la archiva (`markDebtPaid` la rechaza).
-- Con cifras ocultas, montos de tarjeta, totales y cuotas muestran `***`.
-- Fuera de alcance: recordatorios, intereses o mora, cobros mensuales en
-  Empresa, importar cuotas, efecto en score y recomendaciones, otras
-  frecuencias y cambiar entre **Una vez** y **Mes a mes**.
+- **Collect:** see [Collecting a receivable](#collecting-a-receivable-spec-39).
+  **Marcar pagada** or **Abonar** on an installment opens the collection on
+  **Una cuota** with that installment and what it's missing prefilled.
+- **Editing or deleting** a collection (from the History or from Movements):
+  changing the amount allocates it again from the oldest unpaid installment;
+  deleting it returns the installments to their calculated status.
+- **Sheet:** a **Cuotas** section (the last 12 and **Ver más**), with month,
+  status, "Vence el …" or "Pagada el …" and the collected amount. If an
+  installment has several collections or a split one, it lists them: "$ 4.700
+  · parte de un pago de $ 20.000 del 12 nov". **Registrar cobro** opens the
+  collection; no "Actualizar saldo". With a number of installments it shows
+  the balance, the % collected bar and "N de M cuotas cobradas"; open-ended,
+  the monthly amount and what was collected in the year.
+- **Card:** with a number of installments, balance and "Mensual";
+  open-ended, the monthly amount "al mes" and what was collected in the year.
+  Also, the next installment and an "N cuotas atrasadas" badge. No
+  "Actualizar saldo" in the menu.
+- **End:** with a number of installments, collecting the last one brings the
+  balance to 0 and it's marked as collected like any receivable. Open-ended:
+  it stays active until the user archives it (`markDebtPaid` rejects it).
+- With figures hidden, card amounts, totals and installments show `***`.
+- Out of scope: reminders, interest or late fees, monthly collections in
+  Empresa, importing installments, effect on the score and recommendations,
+  other frequencies and switching between **Una vez** and **Mes a mes**.
 
-### Cobro de Me deben (SPEC 39)
+### Collecting a receivable (SPEC 39)
 
-Un solo formulario de cobro (`receivable-collect-form.tsx`) para el tab
-**Me deben** del diálogo de movimiento (solo Personal) y para el Sheet de la
-cuenta por cobrar. El tab **Deuda** solo lista tarjetas y préstamos.
+A single collection form (`receivable-collect-form.tsx`) for the movement
+dialog's **Me deben** tab (Personal only) and for the receivable's Sheet. The
+**Deuda** tab only lists cards and loans.
 
-- **Campos:** cuenta por cobrar activa (con "Saldo $ X" o "N cuotas por
-  cobrar · $ Z"; en el Sheet ya viene elegida), fecha, nota, "Registrar como
-  ingreso" y la cuenta que recibe con "Quedará en" (SPEC 36). Sin cuentas
-  por cobrar activas, el tab enlaza a Me deben.
-- **Cobro único:** **Abono** (monto mayor que 0 y hasta el saldo) o **Pago
-  completo** (el saldo, de solo lectura; la cuenta por cobrar pasa a
-  pagada).
-- **Mensual:** **Una cuota** (cuota no pagada, por defecto la más antigua,
-  con lo que falta prellenado y editable, sin pasar de eso; menos la deja
-  **Abonada**) o **Varios meses** (monto libre que se reparte desde la cuota
-  no pagada más antigua con `allocateOldestFirst`).
-  - Vista previa bajo el monto: "Cubre sep, oct y nov · Abona $ 4.700 a dic
-    (falta $ 400)". Más de 4 meses se resumen como rango.
-  - Atajos **2 meses**, **3 meses** y **6 meses** llenan el monto con lo que
-    falta de esas cuotas (solo los que alcanzan).
-  - Con número de cuotas, no puede pasar de lo que falta en total. Indefinida:
-    cubre hasta 12 meses después del actual. Si sobra, error en el campo.
-- **Un pago, un registro:** crea un solo abono y, si se marca, un solo
-  ingreso ("Cobros"). Las cuotas que cubre van en `debt_entry_allocations`
-  (una fila por cuota con la parte asignada). Si el cobro deja en 0 una
-  cuenta con saldo total (una vez, o mensual con número de cuotas), pasa a
-  pagada.
-- **Servidor:** RPC `record_receivable_collection` (modos `partial`, `full`,
-  `single` y `allocate`), que bloquea la cuenta por cobrar y reparte con
-  `allocate_debt_entry`. `reallocate_debt_entry` reparte de nuevo un abono.
-  Un trigger reparte de nuevo al cambiar el monto de un abono (desde el
-  Sheet, Movimientos o el MCP) y otro, diferido, revisa al final de la
-  transacción que las asignaciones sumen el monto (un abono sin
-  asignaciones, como el que recrea Revertir del MCP, se reparte desde la
-  cuota más antigua).
-- **Menú Más:** **Cobro de Me deben** abre el diálogo en el tab **Me deben**.
-- Fuera de alcance: elegir meses a mano, cambiar entre **Una vez** y **Mes a
-  mes**, grupos de deudores, recordatorios, intereses, Empresa y pagos de
-  varios meses en gastos fijos o deudas propias.
+- **Fields:** an active receivable (with "Saldo $ X" or "N cuotas por cobrar
+  · $ Z"; in the Sheet it comes already chosen), date, note, "Registrar como
+  ingreso" and the receiving account with "Quedará en" (SPEC 36). Without
+  active receivables, the tab links to Me deben.
+- **One-off collection:** **Abono** (an amount greater than 0 and up to the
+  balance) or **Pago completo** (the balance, read-only; the receivable
+  becomes paid).
+- **Monthly:** **Una cuota** (an unpaid installment, the oldest by default,
+  with what's missing prefilled and editable, without exceeding it; less
+  leaves it **Abonada**) or **Varios meses** (a free amount allocated from
+  the oldest unpaid installment with `allocateOldestFirst`).
+  - A preview under the amount: "Cubre sep, oct y nov · Abona $ 4.700 a dic
+    (falta $ 400)". More than 4 months are summarized as a range.
+  - **2 meses**, **3 meses** and **6 meses** shortcuts fill the amount with
+    what's missing from those installments (only the ones that fit).
+  - With a number of installments, it can't exceed what's missing in total.
+    Open-ended: it covers up to 12 months after the current one. If there's a
+    surplus, an error on the field.
+- **One payment, one record:** it creates a single debt entry and, if
+  checked, a single income ("Cobros"). The installments it covers go in
+  `debt_entry_allocations` (one row per installment with the allocated
+  part). If the collection leaves at 0 a receivable with a total balance
+  (once, or monthly with a number of installments), it becomes paid.
+- **Server:** the `record_receivable_collection` RPC (`partial`, `full`,
+  `single` and `allocate` modes), which locks the receivable and allocates
+  with `allocate_debt_entry`. `reallocate_debt_entry` allocates a collection
+  again. A trigger reallocates when a collection's amount changes (from the
+  Sheet, Movements or MCP) and another, deferred, checks at the end of the
+  transaction that the allocations add up to the amount (a collection without
+  allocations, like the one MCP's undo recreates, is allocated from the
+  oldest installment).
+- **Más menu:** **Cobro de Me deben** opens the dialog on the **Me deben**
+  tab.
+- Out of scope: choosing months by hand, switching between **Una vez** and
+  **Mes a mes**, groups of debtors, reminders, interest, Empresa and
+  multi-month payments on recurring expenses or one's own debts.
 
-### Cuota de manejo
+### Maintenance fee
 
-El banco cobra la cuota de manejo directamente al saldo de la tarjeta: el
-usuario no pone plata de sus cuentas y la paga después, dentro del pago de la
-tarjeta. Por eso Tesoro la genera sola, sin tocar cuentas.
+The bank charges the maintenance fee directly to the card's balance: the
+user puts no money in from their accounts and pays it later, inside the card
+payment. That's why Tesoro generates it by itself, without touching
+accounts.
 
-- **Configuración:** en la tarjeta, **Cuota de manejo** (monto) y **Día de
-  cobro** (1–31), opcionales y siempre juntos. Solo tarjetas: la BD rechaza
-  `fee_amount` en préstamos y cuentas por cobrar. Vaciar ambos campos detiene
-  los cobros.
-- **Entrada `fee`:** sube el saldo de la tarjeta, nunca lleva cuenta ni
-  movimiento y no cuenta como gasto: Movimientos, Reportes, Presupuestos y
-  score no cambian. El historial la muestra como "Cuota de manejo ·
-  automática" (`debt_entries.generated`). Se puede editar (monto, fecha, nota)
-  y eliminar como cualquier entrada; la corrección no se deshace sola.
-- **Job:** `pg_cron` `charge-card-fees` corre a diario a las 05:10 UTC (00:10
-  en Bogotá) y llama a `charge_card_fees()`. Para cada tarjeta activa con
-  cuota inserta una entrada por cada vencimiento `fee_day` posterior al
-  cursor y hasta hoy, con la fecha del vencimiento. Un día inexistente en el
-  mes cae en el último día del mes (31 → 30 de noviembre, 28 de febrero).
-- **Cursor `fee_charged_through`:** último vencimiento ya procesado. Es lo que
-  evita regenerar una cuota que el usuario borró, y recupera las pendientes si
-  el job no corrió ese día. Una falla en una tarjeta no detiene las demás.
-- **Nunca se cobra hacia atrás:** el cursor pasa a hoy al crear la tarjeta con
-  cuota, al cambiar el monto o el día, y al reactivar una tarjeta pagada o
-  archivada. La primera cuota es el primer `fee_day` posterior a hoy; los meses
-  archivados no se cobran.
-- El Sheet de la tarjeta muestra "Próxima cuota: 5 de diciembre · $ 22.000".
-  Si el usuario ya registraba la cuota con "Actualizar saldo", debe dejar de
-  hacerlo: la cuota no es retroactiva.
-- Fuera de alcance: cuotas variables o escalonadas, exoneración automática,
-  otros cargos (seguros, intereses: siguen por "Actualizar saldo"), cuota en
-  préstamos y registro manual de una cuota.
+- **Settings:** on the card, **Cuota de manejo** (amount) and **Día de
+  cobro** (charge day, 1–31), optional and always together. Cards only: the
+  database rejects `fee_amount` on loans and receivables. Clearing both
+  fields stops the charges.
+- **`fee` entry:** raises the card's balance, never carries an account or a
+  movement and doesn't count as an expense: Movements, Reports, Budgets and
+  the score don't change. The history shows it as "Cuota de manejo ·
+  automática" (`debt_entries.generated`). It can be edited (amount, date,
+  note) and deleted like any entry; the correction doesn't undo itself.
+- **Job:** `pg_cron` `charge-card-fees` runs daily at 05:10 UTC (00:10 in
+  Bogotá) and calls `charge_card_fees()`. For each active card with a fee it
+  inserts one entry per `fee_day` due date after the cursor and up to today,
+  dated on the due date. A day that doesn't exist in the month falls on the
+  month's last day (31 → November 30, February 28).
+- **`fee_charged_through` cursor:** the last due date already processed.
+  It's what prevents regenerating a fee the user deleted, and it recovers the
+  pending ones if the job didn't run that day. A failure on one card doesn't
+  stop the others.
+- **Never charged retroactively:** the cursor moves to today when creating
+  the card with a fee, when changing the amount or the day, and when
+  reactivating a paid or archived card. The first fee is the first `fee_day`
+  after today; archived months aren't charged.
+- The card's Sheet shows "Próxima cuota: 5 de diciembre · $ 22.000". If the
+  user was already recording the fee with "Actualizar saldo", they should
+  stop: the fee isn't retroactive.
+- Out of scope: variable or tiered fees, automatic waivers, other charges
+  (insurance, interest: they still go through "Actualizar saldo"), fees on
+  loans and manually recording a fee.
 
-### Seguridad
+### Security
 
-- RLS en `debts` y `debt_entries` con `is_workspace_owner`. Sin política
-  `delete` en `debts`.
-- `debt_entries` tiene `workspace_id` con FK compuesta `(debt_id,
-workspace_id)`: una entrada siempre es del mismo espacio que su deuda.
-- Trigger `check_debt_update`: el tipo de una deuda y el tipo de cobro de una
-  cuenta por cobrar no cambian.
-- Check `debts_kind_fields_check`: campos obligatorios y prohibidos por tipo y
-  tipo de cobro (SPEC 28). Tarjetas y préstamos no llevan `schedule` ni
+- RLS on `debts` and `debt_entries` with `is_workspace_owner`. No `delete`
+  policy on `debts`.
+- `debt_entries` has `workspace_id` with a composite FK
+  `(debt_id, workspace_id)`: an entry always belongs to the same workspace as
+  its debt.
+- The `check_debt_update` trigger: a debt's type and a receivable's
+  collection type don't change.
+- The `debts_kind_fields_check` check: required and forbidden fields per type
+  and collection type (SPEC 28). Cards and loans carry no `schedule` or
   `starts_on`.
-- Cobro mensual (SPEC 28 y 39): las cuotas que cubre un abono van en
-  `debt_entry_allocations` (RLS con `is_workspace_owner` /
-  `is_workspace_writable`). `check_debt_entry_allocation` solo las admite en
-  abonos de una cuenta mensual del mismo espacio, día 1, no anteriores al
-  mes de inicio ni posteriores a la última cuota. Un trigger diferido exige
-  que sumen el monto del abono. `check_debt_balance` no valida saldo en las
-  indefinidas. `debt_entries.period_on` se borró en SPEC 39 tras migrar cada
-  abono a una asignación por su monto completo.
-- `receivable_installment_history` (SPEC 29): valores anteriores de la cuota,
-  solo en mensuales indefinidas (trigger
-  `check_receivable_installment_history`), un valor por mes de corte, RLS con
-  `is_workspace_owner` / `is_workspace_writable`.
-- Trigger `check_debt_entry` (`before`): la deuda debe estar activa (en
-  `delete`, la fila vieja), la entrada no cambia de deuda ni de tipo, la fecha
-  es ≤ hoy, y un movimiento enlazado es un gasto de un préstamo o un ingreso
-  de una cuenta por cobrar del mismo espacio. Una tarjeta nunca tiene
-  movimiento. Quitar el enlace al borrar el movimiento se permite aunque la
-  deuda no esté activa. Bloquea la fila de la deuda para serializar pagos
-  concurrentes.
-- Trigger `check_debt_balance` (`after`, en `debt_entries` y en
-  `debts.opening_balance`): el saldo nunca queda negativo.
-- Trigger `sync_debt_entry_transaction`: el pago manda sobre su movimiento.
-- `debt_overview` y `record_debt_payment` son `security invoker` y solo las
-  ejecuta `authenticated`. `record_debt_payment` crea el movimiento y el pago
-  en una sola transacción.
-- Cuota de manejo (SPEC 17): `check_debt_entry` acepta `fee` solo en tarjetas y
-  con monto > 0, y un check de tabla impide cuenta o movimiento en una
-  `fee`. `charge_card_fees()` es `security definer` (inserta entradas de todos
-  los espacios) y no se concede a `anon` ni `authenticated`: solo la ejecuta
-  `pg_cron`. Los campos de cuota los protege la RLS de `debts`.
+- Monthly collection (SPEC 28 and 39): the installments a collection covers
+  go in `debt_entry_allocations` (RLS with `is_workspace_owner` /
+  `is_workspace_writable`). `check_debt_entry_allocation` only allows them on
+  collections of a monthly receivable from the same workspace, on day 1, not
+  before the start month or after the last installment. A deferred trigger
+  requires them to add up to the collection's amount. `check_debt_balance`
+  doesn't validate the balance on open-ended ones.
+  `debt_entries.period_on` was dropped in SPEC 39 after migrating each
+  collection to an allocation for its full amount.
+- `receivable_installment_history` (SPEC 29): previous installment values,
+  only on open-ended monthly ones (`check_receivable_installment_history`
+  trigger), one value per cutoff month, RLS with `is_workspace_owner` /
+  `is_workspace_writable`.
+- The `check_debt_entry` trigger (`before`): the debt must be active (on
+  `delete`, the old row), the entry doesn't change debt or type, the date is
+  ≤ today, and a linked movement is an expense of a loan or an income of a
+  receivable from the same workspace. A card never has a movement. Removing
+  the link when the movement is deleted is allowed even if the debt isn't
+  active. It locks the debt's row to serialize concurrent payments.
+- The `check_debt_balance` trigger (`after`, on `debt_entries` and on
+  `debts.opening_balance`): the balance never goes negative.
+- The `sync_debt_entry_transaction` trigger: the payment rules over its
+  movement.
+- `debt_overview` and `record_debt_payment` are `security invoker` and only
+  `authenticated` runs them. `record_debt_payment` creates the movement and
+  the payment in a single transaction.
+- Maintenance fee (SPEC 17): `check_debt_entry` accepts `fee` only on cards
+  and with an amount > 0, and a table check prevents an account or movement
+  on a `fee`. `charge_card_fees()` is `security definer` (it inserts entries
+  for every workspace) and isn't granted to `anon` or `authenticated`: only
+  `pg_cron` runs it. The fee fields are protected by the `debts` RLS.
 
-## Cuentas y traspasos
+## Accounts and transfers
 
-Página `/dashboard/personal/accounts` (ítem "Cuentas" del aside). Dice de
-dónde sale la plata: efectivo, bancos y billeteras como Nequi.
+The `/dashboard/personal/accounts` page (the "Cuentas" aside item). It says
+where the money comes from: cash, banks and wallets like Nequi.
 
-### Cuentas
+### Accounts
 
-- Nombre (1 a 40 caracteres, único por espacio sin distinguir mayúsculas),
-  tipo, ícono y color (los del picker de categorías) y saldo inicial, que
-  puede ser negativo.
-- **Fecha del saldo inicial** (`opening_balance_on`, opcional, no futura): el
-  saldo inicial solo cuenta en saldos a esa fecha o posteriores. Los
-  movimientos anteriores se suman igual. Vacía, el saldo inicial aplica antes
-  de cualquier movimiento (comportamiento anterior). Se edita en el diálogo de
-  la cuenta.
-- Cada espacio, nuevo o existente, trae la cuenta "Efectivo" con saldo 0
-  (trigger `seed_workspace_accounts` y backfill).
-- Se archivan y restauran, no se borran. Una cuenta archivada sale de los
-  `select`, pero sus movimientos la conservan.
+- Name (1 to 40 characters, unique per workspace, case-insensitive), type,
+  icon and color (those of the category picker) and an opening balance,
+  which can be negative.
+- **Opening balance date** (`opening_balance_on`, optional, not in the
+  future): the opening balance only counts in balances on that date or
+  later. Earlier movements are added just the same. Empty, the opening
+  balance applies before any movement (the previous behavior). It's edited in
+  the account's dialog.
+- Every workspace, new or existing, comes with the "Efectivo" (cash) account
+  with a 0 balance (`seed_workspace_accounts` trigger and backfill).
+- They're archived and restored, not deleted. An archived account leaves the
+  `select`s, but its movements keep it.
 
-| `kind`   | Etiqueta          | Ícono      | Color     |
-| -------- | ----------------- | ---------- | --------- |
-| `cash`   | Efectivo          | `banknote` | `emerald` |
-| `bank`   | Banco             | `landmark` | `blue`    |
-| `wallet` | Billetera digital | `wallet`   | `violet`  |
-| `other`  | Otra              | `wallet`   | `slate`   |
+| `kind`   | Label                      | Icon       | Color     |
+| -------- | -------------------------- | ---------- | --------- |
+| `cash`   | Efectivo (cash)            | `banknote` | `emerald` |
+| `bank`   | Banco (bank)               | `landmark` | `blue`    |
+| `wallet` | Billetera digital (wallet) | `wallet`   | `violet`  |
+| `other`  | Otra (other)               | `wallet`   | `slate`   |
 
-### Saldo
+### Balance
 
-El saldo no se guarda: se calcula con la RPC `account_balances`.
-
-```text
-saldo = opening_balance             (si opening_balance_on es nulo o ya llegó)
-      + Σ ingresos − Σ gastos           (transactions con esa account_id)
-      + Σ traspasos entrantes − Σ salientes
-      + Σ ajustes
-```
-
-La RPC `account_balance_at(p_account_id, p_on)` (`security invoker`) aplica las
-mismas reglas con todas las filas de `occurred_on ≤ p_on`, incluidas las
-entradas de deudas y los aportes a metas con cuenta. Devuelve `null` si la
-cuenta no existe o la RLS no la deja ver. `account_balances` también devuelve
-`opening_balance_on`.
-
-- **Saldo a hoy:** solo filas con `occurred_on ≤ hoy` (`America/Bogota`). Es
-  el que se muestra, en rojo si es negativo.
-- **Con lo programado:** todas las filas. Aparece solo si difiere.
-- El saldo puede ser negativo: un sobregiro o un movimiento olvidado es real.
-- "Actualizar saldo" pide el saldo real y crea un ajuste por
-  `saldo real − saldo a hoy` con fecha de hoy. Si la diferencia es 0, no crea
-  nada ("El saldo ya coincide").
-- Los movimientos sin cuenta no cuentan en ningún saldo.
-
-### Conciliar una cuenta
-
-Botón **Conciliar** en la tarjeta de cada cuenta (Personal y Empresa). Sirve
-para cuadrar la cuenta con el saldo real de un banco o billetera a una fecha.
-
-- El usuario escribe el **saldo real** y la **fecha** (hoy por defecto, no
-  futura). El diálogo muestra el **saldo calculado por Tesoro** a esa fecha
-  (se recalcula al cambiar la fecha) y la **diferencia** = real − calculado,
-  con signo (verde si es positiva, rojo si es negativa).
-- **Crear ajuste** inserta en `account_adjustments` un ajuste por la
-  diferencia, con `occurred_on` = la fecha elegida, nota "Conciliación con
-  saldo real", sin hora y al final del día (`day_position` = la mayor del día
-  - 1). La diferencia se **recalcula en el servidor**; la del cliente solo se
-    muestra. No corrige `opening_balance`: el ajuste es visible y se borra desde
-    Movimientos como cualquier otro. No hay tabla de conciliaciones.
-- Diferencia 0: "La cuenta ya cuadra", el botón queda deshabilitado y el
-  servidor rechaza crear un ajuste de 0.
-- **Aviso** (no bloquea): si la diferencia absoluta supera el 5 % del saldo
-  calculado **o** $ 50.000, se muestra "Probablemente faltan movimientos por
-  registrar". Los umbrales son `SITE.reconciliation.warnPercent` y
-  `warnAmount`. Se usa "o" porque el 5 % de un saldo cercano a 0 es casi 0.
-- Con una fecha pasada, el saldo a esa fecha queda en el real, pero el saldo
-  de hoy se mueve por los movimientos posteriores (lo explica el (i) del
-  diálogo).
-- Escribe con `requireWritableWorkspace`: una cuenta de otro usuario o de un
-  espacio marcado para borrar no se puede conciliar.
-
-### Aviso de saldo negativo
-
-Una cuenta activa de tipo `wallet` o `bank` con saldo a hoy < 0 muestra un
-aviso en su tarjeta ("Saldo negativo: probablemente faltan movimientos") con
-acceso directo a **Conciliar**. `cash` y `other` quedan fuera. La condición es
-`isNegativeAccount` (`src/features/accounts/negative-balance.ts`) y la usan
-también las recomendaciones `negative_account` de Personal y Empresa.
-
-### Cuenta en movimientos
-
-- El formulario de movimiento tiene un `select` "Cuenta" opcional ("Sin
-  cuenta" por defecto). Al editar un movimiento de una cuenta archivada, la
-  cuenta se muestra como "(archivada)" y se puede guardar sin cambiarla.
-- El pago de un préstamo o el abono de una cuenta por cobrar con "Registrar
-  como gasto/ingreso" acepta una cuenta para el movimiento que crea.
-
-### Traspasos y ajustes
-
-- Un traspaso mueve plata entre dos cuentas propias distintas. Se crea desde
-  Cuentas o Movimientos, y se edita y elimina desde Movimientos.
-- Traspasos y ajustes viven en sus propias tablas: **no son ingreso ni gasto**
-  y no afectan Resumen, Reportes, Presupuestos ni el score.
-- Movimientos los muestra en la misma lista paginada, leyendo la vista
-  `ledger_entries`, con estilo neutro: "Nequi → Efectivo" (monto sin signo) y
-  "Ajuste de saldo · Nequi" (monto con signo, solo eliminar). Los totales del
-  encabezado solo suman movimientos.
-- `?account=<id>` muestra los movimientos y ajustes de la cuenta y los
-  traspasos donde es origen o destino. `?account=none` muestra solo
-  movimientos sin cuenta. `?type=transfer` muestra solo traspasos y ajustes.
-
-### Resumen
-
-- Tarjeta "Saldo en cuentas": suma de los saldos a hoy de las cuentas
-  activas, con enlace a Cuentas.
-
-### Pagos desde cuentas
-
-Al pagar un gasto fijo, una deuda o una tarjeta, o al aportar a una meta, el
-usuario elige de qué cuenta sale la plata. Es siempre opcional: "Sin cuenta"
-significa que el pago fue por fuera de las cuentas registradas, no toca
-ningún saldo y el historial dice "Fuera de cuentas". Los pagos y aportes
-anteriores a este cambio se muestran así y los saldos no cambian.
-
-**Qué se mueve en cada caso**
-
-| Operación                  | Dónde queda la cuenta                 | Efecto en la cuenta | Crea fila en `transactions`      |
-| -------------------------- | ------------------------------------- | ------------------- | -------------------------------- |
-| Gasto (incluye gasto fijo) | `transactions.account_id`             | baja                | sí (es un gasto)                 |
-| Pago de préstamo           | movimiento enlazado (casilla marcada) | baja                | sí (gasto "Deudas")              |
-| Abono de cuenta por cobrar | movimiento enlazado (casilla marcada) | sube                | sí (ingreso "Cobros")            |
-| Pago de tarjeta            | `debt_entries.account_id`             | baja                | no                               |
-| Avance de tarjeta          | movimiento enlazado (SPEC 36)         | sube                | sí (ingreso "Avance de tarjeta") |
-| Aporte a una meta          | `goal_contributions.account_id`       | baja                | no                               |
-| Retiro de una meta         | `goal_contributions.account_id`       | sube                | no                               |
-
-Pagos de tarjeta, aportes y retiros mueven capital: **no son ingreso ni
-gasto**, igual que los traspasos. Reportes, Presupuestos y score dan los
-mismos números antes y después de registrarlos con cuenta. El avance de
-tarjeta con cuenta es la excepción desde SPEC 36: es un ingreso.
-
-**Fórmulas de saldo** (siempre calculadas, nunca guardadas)
+The balance isn't stored: it's calculated with the `account_balances` RPC.
 
 ```text
-saldo deuda  = saldo inicial − Σ pagos + Σ ajustes + Σ avances
-saldo cuenta = (fórmula de Cuentas)
-             − Σ pagos de tarjeta con cuenta
-             + Σ avances de tarjeta con cuenta en la entrada (solo antiguos)
-             − Σ aportes de metas con cuenta   (un retiro es negativo y suma)
+balance = opening_balance             (if opening_balance_on is null or has arrived)
+        + Σ income − Σ expenses       (transactions with that account_id)
+        + Σ incoming transfers − Σ outgoing
+        + Σ adjustments
 ```
 
-El avance con cuenta suma a la cuenta por su ingreso, que ya entra en la
-fórmula de Cuentas. La rama de avances con `debt_entries.account_id` solo
-cubre los antiguos que la migración de SPEC 36 no pudo convertir.
+The `account_balance_at(p_account_id, p_on)` RPC (`security invoker`)
+applies the same rules with all rows where `occurred_on ≤ p_on`, including
+debt entries and goal contributions with an account. It returns `null` if the
+account doesn't exist or RLS doesn't let it be seen. `account_balances` also
+returns `opening_balance_on`.
 
-`debt_overview`, `check_debt_balance` y `score_balances` suman los avances al
-saldo de la deuda; `account_balances` y `account_monthly_balances` suman los tres
-orígenes nuevos.
+- **Balance as of today:** only rows with `occurred_on ≤ today`
+  (`America/Bogota`). It's the one shown, in red if negative.
+- **Including scheduled:** all rows. It only appears if it differs.
+- The balance can be negative: an overdraft or a forgotten movement is real.
+- "Actualizar saldo" asks for the real balance and creates an adjustment for
+  `real balance − balance as of today` dated today. If the difference is 0,
+  it creates nothing ("El saldo ya coincide").
+- Movements without an account don't count in any balance.
 
-**Avance de tarjeta** (SPEC 16 y 36)
+### Reconciling an account
 
-- Solo en tarjetas (la BD lo rechaza en préstamos y cuentas por cobrar). El
-  diálogo de pago tiene los tabs **Pago**, **Abono** y **Avance**.
-- Sube el saldo de la tarjeta. No lleva traspaso. Una comisión o interés
-  propio del avance se corrige con "Actualizar saldo".
-- **Con cuenta es un ingreso** (SPEC 36): `record_card_advance` crea, en la
-  misma transacción, un ingreso en la cuenta elegida (categoría de sistema
-  **Avance de tarjeta**, descripción "Avance <tarjeta>", monto, fecha y hora
-  del avance) y la entrada `advance` enlazada por `transaction_id`, sin
-  `account_id`. El ingreso suma en Resumen, Reportes, gráficas, exportes y
-  score como cualquier ingreso. Decisión del usuario: para él es dinero nuevo
-  en su cuenta; si molesta en el score, otro spec puede excluir la categoría.
-- **Sin cuenta** solo sube la deuda y no crea movimiento: no entró dinero a
-  una cuenta registrada.
-- El avance manda sobre su ingreso, como en préstamos y cuentas por cobrar
-  (SPEC 26): editarlo desde la tarjeta copia monto, fecha y hora al ingreso
-  (`sync_debt_entry_transaction`) y eliminarlo borra los dos.
-- La migración `card_advance_as_income` convirtió los avances anteriores con
-  cuenta: cada uno recibió su ingreso y la cuenta pasó al movimiento, sin
-  cambiar saldos. Los que no se pudieron convertir (tarjeta pagada o
-  archivada) siguen como fila gris de capital.
+A **Conciliar** button on each account's card (Personal and Empresa). It's
+for squaring the account with a bank's or wallet's real balance on a date.
 
-**Abono extra** (SPEC 26)
+- The user types the **real balance** and the **date** (today by default, not
+  in the future). The dialog shows the **balance calculated by Tesoro** on
+  that date (it recalculates when the date changes) and the **difference** =
+  real − calculated, signed (green if positive, red if negative).
+- **Crear ajuste** inserts into `account_adjustments` an adjustment for the
+  difference, with `occurred_on` = the chosen date, the note "Conciliación
+  con saldo real", no time and at the end of the day (`day_position` = the
+  day's highest + 1). The difference is **recalculated on the server**; the
+  client's is only displayed. It doesn't correct `opening_balance`: the
+  adjustment is visible and deleted from Movements like any other. There's no
+  reconciliations table.
+- A 0 difference: "La cuenta ya cuadra", the button stays disabled and the
+  server rejects creating a 0 adjustment.
+- **Notice** (non-blocking): if the absolute difference exceeds 5 % of the
+  calculated balance **or** $ 50.000, "Probablemente faltan movimientos por
+  registrar" is shown. The thresholds are `SITE.reconciliation.warnPercent`
+  and `warnAmount`. "Or" is used because 5 % of a balance close to 0 is almost 0.
+- With a past date, the balance on that date ends up at the real one, but
+  today's balance moves with later movements (the dialog's (i) explains it).
+- It writes with `requireWritableWorkspace`: another user's account or one
+  from a workspace marked for deletion can't be reconciled.
 
-- Un abono es plata que el usuario mete a la tarjeta o al préstamo fuera de
-  la cuota del mes. Es un pago (`kind = 'payment'`) con
-  `is_extra_payment = true`: baja el saldo, cuenta en `paid_total` y lleva
-  cuenta y traspaso igual que un pago.
-- **No cubre el pago del ciclo:** `debt_overview` lo excluye de
-  `paid_current_cycle` y `paid_previous_cycle`. El estado del próximo pago no
-  pasa a "Pagado" por un abono.
-- Tab **Abono** en el diálogo de pago de tarjetas (Pago · Abono · Avance) y
-  préstamos (Pago · Abono), en todos los accesos: botón de la deuda, **Más →
-  Movimiento de deuda**, hoja de acciones del móvil y tab **Deuda** del diálogo de
-  movimiento. Al editar un pago se puede pasar de Pago a Abono y al revés.
-- En una cuenta por cobrar no aplica: todo lo que entra ya es un abono y no
-  hay ciclo. La BD (`record_debt_payment`) y las actions lo rechazan.
-- El historial, Movimientos y el toast lo llaman "Abono" ("Abono a tarjeta" en
-  la fila gris). El movimiento de un abono a préstamo se describe "Abono
-  <deuda>".
+### Negative balance notice
 
-**Sección de cuenta** (`PaymentAccountSection`)
+An active `wallet` or `bank` account with a balance as of today < 0 shows a
+notice on its card ("Saldo negativo: probablemente faltan movimientos") with
+a shortcut to **Conciliar**. `cash` and `other` are left out. The condition
+is `isNegativeAccount` (`src/features/accounts/negative-balance.ts`) and the
+`negative_account` recommendations of Personal and Empresa also use it.
 
-1. **Sin cuenta** (por defecto): fuera de las cuentas.
-2. **Con cuenta**: `select` de cuentas activas y, debajo, su saldo a hoy.
-3. **Con traspaso**: `Switch` "Traspasar fondos antes", visible con cuenta
-   elegida y al menos otra cuenta activa. Trae "Desde" (por defecto la de
-   mayor saldo, con su saldo) y el monto del traspaso (por defecto el del
-   pago, editable). La fecha del traspaso es la del pago.
+### Account on movements
 
-Si el saldo de la cuenta elegida es menor al pago, el diálogo avisa "Nequi
-tiene $ 50.000. Faltan $ 250.000" y el switch arranca encendido. Solo avisa:
-el saldo negativo sigue permitido.
+- The movement form has an optional "Cuenta" `select` ("Sin cuenta" by
+  default). When editing a movement from an archived account, the account
+  shows as "(archivada)" and it can be saved without changing it.
+- A loan payment or a receivable collection with "Registrar como
+  gasto/ingreso" accepts an account for the movement it creates.
 
-**Dirección del dinero** (SPEC 36): la prop `direction` dice si el dinero
-sale (`"out"`, por defecto) o entra (`"in"`) a la cuenta. Usan `"in"` los
-cobros y abonos de Me deben (incluido **Marcar pagada**), el tab **Avance**
-de tarjetas y el **Retiro** de metas. En `"in"` no hay faltante ni traspaso:
-debajo del select dice "Nequi tiene $ 20.000. Quedará en $ 120.000" en texto
-atenuado (sin monto válido, solo "Saldo de Nequi: $ 20.000"). Cada uso fija
-la dirección explícita.
+### Transfers and adjustments
 
-En préstamos y cuentas por cobrar la sección aparece solo con la casilla
-"Registrar como gasto/ingreso" marcada, porque la cuenta es la del
-movimiento creado. Un abono no admite traspaso (el dinero entra). En gastos,
-el traspaso se ofrece en los nuevos de Personal; al editar no hay sección.
+- A transfer moves money between two different accounts of one's own. It's
+  created from Accounts or Movements, and edited and deleted from Movements.
+- Transfers and adjustments live in their own tables: **they're neither
+  income nor expense** and don't affect Summary, Reports, Budgets or the
+  score.
+- Movements shows them in the same paginated list, reading the
+  `ledger_entries` view, with a neutral style: "Nequi → Efectivo" (unsigned
+  amount) and "Ajuste de saldo · Nequi" (signed amount, delete only). The
+  header's totals only add up movements.
+- `?account=<id>` shows the account's movements and adjustments and the
+  transfers where it's the origin or the destination. `?account=none` only
+  shows movements without an account. `?type=transfer` only shows transfers
+  and adjustments.
 
-**Traspaso al pagar**
+### Summary
 
-- El traspaso y el pago se guardan en una sola transacción (RPC
-  `record_debt_payment`, `record_goal_contribution` y `record_transaction`):
-  si el pago falla, tampoco queda el traspaso. El traspaso desde la misma
-  cuenta que paga falla en el formulario y en la BD.
-- Desde que se crea, el traspaso es independiente: borrar o editar el pago no
-  lo toca. Se corrige en Movimientos.
-- Un retiro de meta ignora el traspaso.
+- The "Saldo en cuentas" card: the sum of the active accounts' balances as of
+  today, with a link to Accounts.
 
-**Edición y borrado**
+### Payments from accounts
 
-- Al editar un pago, aporte o avance solo cambian monto, fecha y nota; la
-  cuenta se cambia borrando y volviendo a registrar. Cambiar el monto o la
-  fecha mueve el saldo de la cuenta solo.
-- El historial de deudas, metas y gastos fijos dice "Desde <cuenta>", "A
-  <cuenta>" o "Fuera de cuentas". En préstamos y cuentas por cobrar sale de
-  la cuenta del movimiento enlazado.
+When paying a recurring expense, a debt or a card, or when contributing to a
+goal, the user picks which account the money comes from. It's always
+optional: "Sin cuenta" means the payment was made outside the recorded
+accounts, touches no balance and the history says "Fuera de cuentas".
+Payments and contributions from before this change show that way and
+balances don't change.
 
-**Movimientos**
+**What moves in each case**
 
-Los pagos de tarjeta y los aportes y retiros con cuenta aparecen en la lista
-unificada (`ledger_entries`, kinds `debt_payment` y `goal_contribution`), en
-gris y sin sumar a los totales. Se editan y eliminan desde Movimientos con el
-diálogo de la deuda o la meta (SPEC 26, ver "Movimientos vinculados"). Entran
-en el filtro "Traspasos" y en `?account=`.
+| Operation                            | Where the account lives         | Effect on the account | Creates a `transactions` row     |
+| ------------------------------------ | ------------------------------- | --------------------- | -------------------------------- |
+| Expense (includes recurring expense) | `transactions.account_id`       | down                  | yes (it's an expense)            |
+| Loan payment                         | linked movement (box checked)   | down                  | yes ("Deudas" expense)           |
+| Receivable collection                | linked movement (box checked)   | up                    | yes ("Cobros" income)            |
+| Card payment                         | `debt_entries.account_id`       | down                  | no                               |
+| Card advance                         | linked movement (SPEC 36)       | up                    | yes ("Avance de tarjeta" income) |
+| Goal contribution                    | `goal_contributions.account_id` | down                  | no                               |
+| Goal withdrawal                      | `goal_contributions.account_id` | up                    | no                               |
 
-El avance con cuenta aparece como ingreso normal (SPEC 36), con el ícono de
-billete y la categoría **Avance de tarjeta**; Editar y Eliminar abren el
-diálogo del avance en la tarjeta. El kind `debt_advance` solo queda para los
-avances antiguos que la migración no convirtió.
+Card payments, contributions and withdrawals move capital: **they're neither
+income nor expense**, just like transfers. Reports, Budgets and the score
+give the same numbers before and after recording them with an account. A card
+advance with an account is the exception since SPEC 36: it's an income.
 
-### Seguridad
+**Balance formulas** (always calculated, never stored)
 
-- RLS en `accounts`, `transfers` y `account_adjustments` con
-  `is_workspace_owner`. Sin política `delete` en `accounts`.
-- FK compuestas `(account_id, workspace_id)` en `transactions`, `transfers` y
-  `account_adjustments`: la cuenta siempre es del mismo espacio.
-- Trigger `check_account_active`: una fila nueva, o una que cambia de cuenta,
-  no puede usar una cuenta archivada.
-- `ledger_entries` es `security_invoker` y solo la lee `authenticated`.
-  `account_balances` es `security invoker` y solo la ejecuta `authenticated`.
-- Pagos desde cuentas (SPEC 16): FK compuesta `(account_id, workspace_id)` en
-  `debt_entries` y `goal_contributions`, y `check_account_active` en ambas.
-  `check_debt_entry` rechaza `advance` fuera de tarjetas y `account_id` fuera de
-  pagos de tarjeta (SPEC 36: el avance lleva la cuenta en su ingreso, que debe
-  ser `type = 'income'`). `record_card_advance`, `record_goal_contribution`
-  y `record_transaction` son `security invoker` y solo las ejecuta
-  `authenticated`; el traspaso interno (`create_payment_transfer`) no se expone.
+```text
+debt balance    = opening balance − Σ payments + Σ adjustments + Σ advances
+account balance = (Accounts formula)
+                − Σ card payments with an account
+                + Σ card advances with the account on the entry (old ones only)
+                − Σ goal contributions with an account   (a withdrawal is negative and adds)
+```
 
-## Score y recomendaciones
+An advance with an account adds to the account through its income, which
+already goes into the Accounts formula. The branch for advances with
+`debt_entries.account_id` only covers the old ones SPEC 36's migration
+couldn't convert.
 
-Página `/dashboard/personal/recommendations` y tarjeta "Salud financiera" en
-el Resumen. El score resume la salud financiera del espacio Personal de 0 a
-100; las recomendaciones dicen qué hacer, en qué dato se basan y enlazan a la
-sección donde se resuelven.
+`debt_overview`, `check_debt_balance` and `score_balances` add advances to
+the debt's balance; `account_balances` and `account_monthly_balances` add the
+three new origins.
 
-- El score **se calcula al vuelo** y no se guarda. Todo dato tiene fecha, así
-  que el histórico se reconstruye mes a mes: editar un movimiento viejo
-  corrige también el histórico.
-- Las sumas corren en Postgres (`score_monthly_inputs`,
-  `score_weekly_activity`, `score_balances`, más `debt_overview` y
-  `goal_progress`). Las curvas, el score y las reglas son funciones puras en
-  `src/features/score/`.
-- Las recomendaciones son **reglas fijas, sin IA**.
+**Card advance** (SPEC 16 and 36)
 
-### Periodo de un mes
+- Cards only (the database rejects it on loans and receivables). The payment
+  dialog has the **Pago**, **Abono** and **Avance** tabs.
+- It raises the card's balance. It carries no transfer. A fee or interest
+  specific to the advance is corrected with "Actualizar saldo".
+- **With an account it's an income** (SPEC 36): `record_card_advance`
+  creates, in the same transaction, an income in the chosen account (the
+  **Avance de tarjeta** system category, description "Avance <card>", and the
+  advance's amount, date and time) and the `advance` entry linked by
+  `transaction_id`, without `account_id`. The income counts in Summary,
+  Reports, charts, exports and the score like any income. The user's
+  decision: for them it's new money in their account; if it bothers the
+  score, another spec can exclude the category.
+- **Without an account** it only raises the debt and creates no movement: no
+  money came into a recorded account.
+- The advance rules over its income, as with loans and receivables
+  (SPEC 26): editing it from the card copies amount, date and time to the
+  income (`sync_debt_entry_transaction`) and deleting it deletes both.
+- The `card_advance_as_income` migration converted earlier advances with an
+  account: each one got its income and the account moved to the movement,
+  without changing balances. Those that couldn't be converted (a paid or
+  archived card) stay as a gray capital row.
 
-Fechas en `America/Bogota`. La **referencia** es hoy si `M` es el mes actual,
-o el último día de `M` si es pasado.
+**Extra payment** (SPEC 26)
 
-| Concepto            | Definición                                                                                           |
-| ------------------- | ---------------------------------------------------------------------------------------------------- |
-| Ventana             | De `max(M − 2 meses, mes del primer movimiento)` a `M`, inclusive (1 a 3 meses)                      |
-| Ingreso mensual     | `Σ ingresos de la ventana / meses de ventana`                                                        |
-| Meses cerrados      | Los 3 meses anteriores a `M`, desde el mes del primer movimiento                                     |
-| Gasto promedio      | `Σ gastos de los meses cerrados / número de meses cerrados`                                          |
-| Saldos              | Al fin de `M`: saldo de cada deuda, ahorrado de cada meta y balance acumulado (`closing_balance`)    |
-| Semanas de ventana  | Semanas ISO (lunes) que tocan `[max(inicio de ventana, primer movimiento), referencia]`              |
-| Deudas consideradas | Tarjetas y préstamos creados ≤ fin de `M`, sin archivar hoy y no pagados antes del fin de `M`        |
-| Metas consideradas  | Metas con fecha objetivo, creadas ≤ fin de `M`, sin archivar hoy y no cumplidas antes del fin de `M` |
+- An extra payment ("Abono") is money the user puts into the card or the loan
+  outside the month's installment. It's a payment (`kind = 'payment'`) with
+  `is_extra_payment = true`: it lowers the balance, counts in `paid_total`
+  and carries an account and transfer just like a payment.
+- **It doesn't cover the cycle's payment:** `debt_overview` excludes it from
+  `paid_current_cycle` and `paid_previous_cycle`. The next payment's status
+  doesn't become "Pagado" because of an extra payment.
+- An **Abono** tab in the payment dialog for cards (Pago · Abono · Avance)
+  and loans (Pago · Abono), from every entry point: the debt's button, **Más
+  → Movimiento de deuda**, the mobile actions sheet and the movement dialog's
+  **Deuda** tab. When editing a payment it can switch from Pago to Abono and
+  back.
+- It doesn't apply to a receivable: everything that comes in is already a
+  collection and there's no cycle. The database (`record_debt_payment`) and
+  the actions reject it.
+- The history, Movements and the toast call it "Abono" ("Abono a tarjeta" on
+  the gray row). The movement for an extra loan payment is described "Abono
+  <debt>".
 
-### Datos suficientes
+**Account section** (`PaymentAccountSection`)
 
-Un mes tiene score si la ventana tiene ingresos > 0 y el primer movimiento es
-de hace al menos 30 días (contra la referencia). Si no, muestra "Sin datos
-suficientes" con cada motivo: "Registra tus ingresos" o "Necesitamos 30 días
-de registros (faltan N días)".
+1. **Sin cuenta** (default): outside the accounts.
+2. **With an account**: a `select` of active accounts and, below it, its
+   balance as of today.
+3. **With a transfer**: a "Traspasar fondos antes" `Switch`, visible with an
+   account chosen and at least one other active account. It brings "Desde"
+   (the one with the largest balance by default, with its balance) and the
+   transfer amount (the payment's by default, editable). The transfer's date
+   is the payment's.
 
-### Factores y pesos
+If the chosen account's balance is less than the payment, the dialog warns
+"Nequi tiene $ 50.000. Faltan $ 250.000" and the switch starts on. It only
+warns: a negative balance is still allowed.
 
-Cada factor da de 0 a 100 puntos por interpolación lineal entre los puntos de
-su curva, con tope en los extremos. Un factor sin datos se **excluye** y los
-pesos de los demás se reescalan.
+**Money direction** (SPEC 36): the `direction` prop says whether money leaves
+(`"out"`, default) or enters (`"in"`) the account. Receivable collections
+(including **Marcar pagada**), the cards' **Avance** tab and goals' **Retiro**
+use `"in"`. With `"in"` there's no shortfall or transfer: below the select
+it says "Nequi tiene $ 20.000. Quedará en $ 120.000" in muted text (without a
+valid amount, only "Saldo de Nequi: $ 20.000"). Each use sets the direction
+explicitly.
 
-| Factor                  | Peso | Dato                                                       | Curva                                           | Excluido si                  |
-| ----------------------- | ---- | ---------------------------------------------------------- | ----------------------------------------------- | ---------------------------- |
-| Tasa de ahorro          | 25   | `(ingresos − gastos) / ingresos` de la ventana             | ≤ 0 % → 0; ≥ 20 % → 100                         | nunca                        |
-| Deuda / ingresos        | 20   | `Σ pago requerido / ingreso mensual`                       | ≤ 15 % → 100; ≥ 50 % → 0. Sin deudas → 100      | nunca                        |
-| Colchón                 | 15   | `max(closing_balance, 0) / gasto promedio`, en meses       | 0 → 0; ≥ 6 → 100                                | sin meses cerrados o gasto 0 |
-| Presupuestos            | 15   | Presupuestos de `M` con gastado ≤ presupuesto / total      | 0 % → 0; 100 % → 100                            | sin presupuestos en `M`      |
-| Utilización de tarjetas | 10   | `Σ saldos / Σ cupos` de las tarjetas consideradas          | ≤ 10 % → 100; 30 % → 75; 70 % → 25; ≥ 100 % → 0 | sin tarjetas                 |
-| Metas                   | 10   | % de metas consideradas "En camino" a la referencia        | 0 % → 0; 100 % → 100                            | sin metas con fecha objetivo |
-| Regularidad             | 5    | Semanas de ventana con ≥ 1 movimiento / semanas de ventana | 0 % → 0; 100 % → 100                            | nunca                        |
+For loans and receivables the section only appears with the "Registrar como
+gasto/ingreso" box checked, because the account is that of the created
+movement. A collection doesn't allow a transfer (the money comes in). For
+expenses, the transfer is offered on new Personal ones; when editing there's
+no section.
 
-- **Pago requerido** por deuda: `min(cuota o pago mínimo, saldo al fin de M)`,
-  como en Deudas. Una tarjeta sin pago mínimo suma 0; la utilización sí la
-  mide.
-- **"En camino"** usa la regla de Metas con hoy = referencia y el ahorrado al
-  fin de `M`.
-- **Score:** `round(Σ (peso × puntos) / Σ pesos incluidos)`.
-- El **colchón** es una estimación: no hay cuentas bancarias, así que usa el
-  balance acumulado (los aportes a metas no lo restan). Su dato dice "Tu
-  balance cubre N meses de gastos".
+**Transfer when paying**
 
-Ejemplo: hoy 30 oct 2026, primer movimiento el 1 de agosto, ingresos de
-4.000.000 y gastos de 3.400.000 cada mes, un préstamo con cuota de 600.000 y
-movimientos todas las semanas. Ahorro 15 % → 75; deuda 15 % → 100; colchón
-0,53 meses → 8,82; regularidad → 100; el resto excluido. Score
-`(25 × 75 + 20 × 100 + 15 × 8,82 + 5 × 100) / 65` = **69, Bueno**.
+- The transfer and the payment are saved in a single transaction (the
+  `record_debt_payment`, `record_goal_contribution` and `record_transaction`
+  RPCs): if the payment fails, the transfer doesn't remain either. A transfer
+  from the same account that pays fails in the form and in the database.
+- Once created, the transfer is independent: deleting or editing the payment
+  doesn't touch it. It's corrected in Movements.
+- A goal withdrawal ignores the transfer.
 
-### Bandas, variación e histórico
+**Editing and deleting**
 
-| Score    | Banda     | Color |
-| -------- | --------- | ----- |
-| 0 – 39   | Débil     | rojo  |
-| 40 – 59  | Regular   | ámbar |
-| 60 – 79  | Bueno     | sky   |
-| 80 – 100 | Excelente | verde |
+- When editing a payment, contribution or advance only amount, date and note
+  change; the account is changed by deleting and recording again. Changing
+  the amount or date moves the account's balance by itself.
+- The history of debts, goals and recurring expenses says "Desde <cuenta>",
+  "A <cuenta>" or "Fuera de cuentas". For loans and receivables it comes from
+  the linked movement's account.
 
-- **Variación:** score de `M` − score de `M − 1`, en puntos; "—" si el
-  anterior no tiene score.
-- **Histórico:** los 12 meses hasta el actual. Un mes sin datos suficientes es
-  un hueco en la línea.
-- **Aproximación:** cupo, cuota, pago mínimo, tasa, fecha objetivo y estado
-  archivado se toman con su **valor actual**. Archivar una deuda o cambiar un
-  cupo cambia también los meses pasados. No hay `archived_at` en metas ni
-  deudas.
+**Movements**
 
-### Reglas de recomendación
+Card payments and contributions and withdrawals with an account appear in
+the unified list (`ledger_entries`, kinds `debt_payment` and
+`goal_contribution`), in gray and without adding to the totals. They're
+edited and deleted from Movements with the debt's or goal's dialog (SPEC 26,
+see "Linked movements"). They come in under the "Traspasos" filter and under
+`?account=`.
 
-Se evalúan sobre hoy y el mes actual, aunque el score esté "Sin datos
-suficientes".
+An advance with an account appears as a normal income (SPEC 36), with the
+banknote icon and the **Avance de tarjeta** category; Editar and Eliminar
+open the card's advance dialog. The `debt_advance` kind only remains for old
+advances the migration didn't convert.
 
-| Regla                 | Condición                                                                                                                                                  | Severidad | Enlace                       |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ---------------------------- |
-| `deficit`             | Último mes cerrado con gastos > ingresos                                                                                                                   | alta      | Reportes de ese mes          |
-| `category_growth`     | Con 3 meses completos antes del último cerrado: categoría ≥ 130 % de su promedio de esos meses y diferencia ≥ 5 % del gasto promedio de los meses cerrados | media     | Movimientos de esa categoría |
-| `budget_exceeded`     | Presupuesto del mes actual con gastado ≥ 100 %                                                                                                             | alta      | Presupuestos                 |
-| `goal_at_risk`        | Meta activa "En riesgo"                                                                                                                                    | media     | Metas                        |
-| `high_utilization`    | Tarjeta activa con utilización ≥ 70 %                                                                                                                      | media     | Deudas                       |
-| `highest_rate_first`  | ≥ 2 tarjetas o préstamos activos con saldo y tasa > 0; señala la de mayor tasa mensual                                                                     | baja      | Deudas                       |
-| `overdue_payment`     | Deuda "Vencida" u ocurrencia de gasto fijo atrasada                                                                                                        | alta      | Deudas o Gastos fijos        |
-| `low_cushion`         | Factor colchón incluido y < 3 meses                                                                                                                        | media     | Metas                        |
-| `unbudgeted_spending` | ≥ 2 categorías con gastos en el mes actual y sin presupuesto                                                                                               | baja      | Presupuestos                 |
-| `irregular_records`   | Regularidad del mes actual < 50 %, solo con datos suficientes                                                                                              | baja      | Movimientos                  |
-| `negative_account`    | Billetera o banco activo con saldo a hoy < 0 (`isNegativeAccount`; `cash` y `other` no cuentan)                                                            | alta      | Cuentas                      |
+### Security
 
-- **Orden:** severidad (alta, media, baja) y luego monto descendente (déficit,
-  exceso, faltante, interés…). Las 3 primeras no ocultas van al Resumen.
-- **Ocultar este mes** guarda `(rule, entity_key, mes actual)` en
-  `dismissed_recommendations`. La recomendación pasa a "Ocultas este mes" y
-  vuelve el mes siguiente si la condición sigue. **Mostrar de nuevo** borra la
-  fila. No se descartan para siempre.
-- Una fila oculta cuya condición ya no se cumple no se muestra en ningún lado
-  y no necesita limpieza.
+- RLS on `accounts`, `transfers` and `account_adjustments` with
+  `is_workspace_owner`. No `delete` policy on `accounts`.
+- Composite FKs `(account_id, workspace_id)` on `transactions`, `transfers`
+  and `account_adjustments`: the account always belongs to the same
+  workspace.
+- The `check_account_active` trigger: a new row, or one that changes account,
+  can't use an archived account.
+- `ledger_entries` is `security_invoker` and only `authenticated` reads it.
+  `account_balances` is `security invoker` and only `authenticated` runs it.
+- Payments from accounts (SPEC 16): composite FK `(account_id, workspace_id)`
+  on `debt_entries` and `goal_contributions`, and `check_account_active` on
+  both. `check_debt_entry` rejects `advance` outside cards and `account_id`
+  outside card payments (SPEC 36: the advance carries the account on its
+  income, which must be `type = 'income'`). `record_card_advance`,
+  `record_goal_contribution` and `record_transaction` are `security invoker`
+  and only `authenticated` runs them; the internal transfer
+  (`create_payment_transfer`) isn't exposed.
 
-### Seguridad
+## Score and recommendations
 
-- RLS en `dismissed_recommendations`: `select` con `is_workspace_owner`;
-  `insert` y `delete` con `is_workspace_writable` (SPEC 11); sin `update`. Un
-  `check` limita `rule` a las claves de Personal y de Empresa.
-- Las tres RPC del score son `security invoker` y `stable`, y solo las
-  ejecuta `authenticated`. Con un espacio ajeno no devuelven datos.
-- `dismissRecommendation(workspaceId, rule, entityKey)` y
-  `restoreRecommendation` resuelven el espacio con `requireWritableWorkspace`
-  y validan con Zod la regla contra las claves de su tipo de espacio y la
-  entidad.
+The `/dashboard/personal/recommendations` page and the "Salud financiera"
+card on the Summary. The score sums up the Personal workspace's financial
+health from 0 to 100; the recommendations say what to do, which data they're
+based on and link to the section where they're resolved.
 
-## Importar
+- The score **is calculated on the fly** and isn't stored. All data has a
+  date, so the history is rebuilt month by month: editing an old movement
+  also corrects the history.
+- The sums run in Postgres (`score_monthly_inputs`, `score_weekly_activity`,
+  `score_balances`, plus `debt_overview` and `goal_progress`). The curves,
+  the score and the rules are pure functions in `src/features/score/`.
+- Recommendations are **fixed rules, no AI**.
 
-Página `/dashboard/personal/import`, con entrada desde el botón "Importar" de
-Movimientos y de su estado vacío, de la tab Gastos fijos de Presupuestos, de
-Deudas y de Metas. No está en el aside: importar es ocasional. Importa en el
-espacio Personal con **un destino por importación**: movimientos, gastos
-fijos, pagos y ajustes de deudas o aportes y retiros de metas (ver
-[Destinos](#destinos)).
+### A month's period
 
-- El archivo **se lee en el navegador** (`read-excel-file` para `.xlsx` y
-  `papaparse` para `.csv`, cargadas con `import()` solo al elegir el archivo).
-  Al servidor solo llegan las filas ya mapeadas. El archivo no se guarda.
-- El estado del asistente vive en el cliente y se pierde al recargar.
+Dates in `America/Bogota`. The **reference** is today if `M` is the current
+month, or `M`'s last day if it's past.
 
-### Formatos y límites
+| Concept          | Definition                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| Window           | From `max(M − 2 months, the first movement's month)` to `M`, inclusive (1 to 3 months)                      |
+| Monthly income   | `Σ the window's income / window months`                                                                     |
+| Closed months    | The 3 months before `M`, from the first movement's month                                                    |
+| Average expense  | `Σ the closed months' expenses / number of closed months`                                                   |
+| Balances         | At the end of `M`: each debt's balance, each goal's savings and the accumulated balance (`closing_balance`) |
+| Window weeks     | ISO weeks (Monday) touching `[max(window start, first movement), reference]`                                |
+| Debts considered | Cards and loans created ≤ end of `M`, not archived today and not paid before the end of `M`                 |
+| Goals considered | Goals with a target date, created ≤ end of `M`, not archived today and not completed before the end of `M`  |
 
-| Límite                | Valor                                                   |
-| --------------------- | ------------------------------------------------------- |
-| Formatos              | `.xlsx` (una o varias hojas) y `.csv` (una hoja)        |
-| Tamaño                | 5 MB, validado antes de leer                            |
-| Filas por importación | 2.000 filas con datos, sumando todas las hojas elegidas |
-| Payload de la acción  | `serverActions.bodySizeLimit` en `2mb`                  |
-| Delimitador del CSV   | Lo detecta `papaparse` (`,`, `;`, tabulador…)           |
+### Enough data
 
-### Pasos
+A month has a score if the window has income > 0 and the first movement is
+at least 30 days old (against the reference). If not, it shows "Sin datos
+suficientes" with each reason: "Registra tus ingresos" or "Necesitamos 30
+días de registros (faltan N días)".
 
-1. **Archivo:** destino ("¿Qué vas a importar?") y zona de arrastre o
-   selector. El destino se precarga con `?target=` (`transactions`,
-   `recurring_expenses`, `debt_entries`, `goal_contributions`; un valor
-   inválido cae a movimientos). Cambiarlo reinicia el mapeo.
-2. **Tabla:** hojas con casillas, tabla detectada, ajuste de la fila de
-   encabezados y de las columnas, y las primeras 5 filas.
-3. **Columnas:** un `select` por campo con la sugerencia, el modo de tipo, el
-   formato de fecha y el mapeo de los valores de tipo.
-4. **Categorías:** cada par (tipo, valor de origen) va a una categoría
-   existente, a una nueva o a "No importar". En deudas y metas este paso es
-   **Deudas** o **Metas** (ver [Destinos](#destinos)).
-5. **Vista previa:** contadores por estado, filtro, tabla de 100 filas por
-   página con casilla y "Importar N movimientos".
-6. **Resumen:** importadas, omitidas, duplicadas omitidas y con error.
+### Factors and weights
 
-### Detección de tablas
+Each factor gives 0 to 100 points by linear interpolation between its
+curve's points, capped at the ends. A factor without data is **excluded** and
+the other weights are rescaled.
 
-- **Encabezados:** una fila con ≥ 3 celdas de texto contiguas cuya siguiente
-  fila no vacía, dentro del mismo rango, tiene una celda tipo fecha y otra
-  tipo número. El rango es el tramo contiguo de celdas no vacías; una fila
-  puede dar varias tablas si las separa al menos una columna vacía.
-- **Fin:** 3 filas vacías seguidas en el rango, o el fin de la hoja.
-- Sin detección, se usa la fila 1 con todas las columnas con datos.
-- **Varias hojas:** la primera hoja marcada define la tabla y el mapeo. En las
-  demás se busca una tabla con los mismos encabezados normalizados (minúsculas,
-  sin tildes ni espacios sobrantes), empiece en la columna que empiece. Las que
-  no coinciden se marcan "No coincide" y se excluyen.
+| Factor                         | Weight | Data                                                   | Curve                                           | Excluded if                   |
+| ------------------------------ | ------ | ------------------------------------------------------ | ----------------------------------------------- | ----------------------------- |
+| Tasa de ahorro (savings rate)  | 25     | the window's `(income − expenses) / income`            | ≤ 0 % → 0; ≥ 20 % → 100                         | never                         |
+| Deuda / ingresos (debt/income) | 20     | `Σ required payment / monthly income`                  | ≤ 15 % → 100; ≥ 50 % → 0. No debts → 100        | never                         |
+| Colchón (cushion)              | 15     | `max(closing_balance, 0) / average expense`, in months | 0 → 0; ≥ 6 → 100                                | no closed months or expense 0 |
+| Presupuestos (budgets)         | 15     | `M`'s budgets with spent ≤ budget / total              | 0 % → 0; 100 % → 100                            | no budgets in `M`             |
+| Utilización de tarjetas        | 10     | `Σ balances / Σ limits` of the considered cards        | ≤ 10 % → 100; 30 % → 75; 70 % → 25; ≥ 100 % → 0 | no cards                      |
+| Metas (goals)                  | 10     | % of considered goals "En camino" at the reference     | 0 % → 0; 100 % → 100                            | no goals with a target date   |
+| Regularidad (regularity)       | 5      | Window weeks with ≥ 1 movement / window weeks          | 0 % → 0; 100 % → 100                            | never                         |
 
-### Mapeo
+- **Required payment** per debt:
+  `min(installment or minimum payment, balance at the end of M)`, as in
+  Debts. A card without a minimum payment adds 0; utilization does measure
+  it.
+- **"En camino"** uses the Goals rule with today = reference and the savings
+  at the end of `M`.
+- **Score:** `round(Σ (weight × points) / Σ included weights)`.
+- The **cushion** is an estimate: there are no bank accounts, so it uses the
+  accumulated balance (goal contributions don't subtract from it). Its data
+  says "Tu balance cubre N meses de gastos".
 
-Campos: fecha, monto, tipo, ingreso, gasto, categoría, descripción, nota y
-cuenta (columna Método, SPEC 08c). Las columnas sin destino se ignoran.
-Encabezados que sugieren cada campo:
+Example: today October 30, 2026, first movement on August 1, income of
+4,000,000 and expenses of 3,400,000 every month, a loan with a 600,000
+installment and movements every week. Savings 15 % → 75; debt 15 % → 100;
+cushion 0.53 months → 8.82; regularity → 100; the rest excluded. Score
+`(25 × 75 + 20 × 100 + 15 × 8.82 + 5 × 100) / 65` = **69, Bueno**.
 
-| Campo            | Encabezados                                        |
+### Bands, change and history
+
+| Score    | Band                  | Color |
+| -------- | --------------------- | ----- |
+| 0 – 39   | Débil (weak)          | red   |
+| 40 – 59  | Regular (fair)        | amber |
+| 60 – 79  | Bueno (good)          | sky   |
+| 80 – 100 | Excelente (excellent) | green |
+
+- **Change:** `M`'s score − `M − 1`'s score, in points; "—" if the previous
+  one has no score.
+- **History:** the 12 months up to the current one. A month without enough
+  data is a gap in the line.
+- **Approximation:** credit limit, installment, minimum payment, rate, target
+  date and archived status are taken with their **current value**. Archiving
+  a debt or changing a credit limit also changes past months. There's no
+  `archived_at` on goals or debts.
+
+### Recommendation rules
+
+They're evaluated on today and the current month, even if the score is "Sin
+datos suficientes".
+
+| Rule                  | Condition                                                                                                                                                       | Severity | Link                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
+| `deficit`             | The last closed month with expenses > income                                                                                                                    | high     | That month's Reports        |
+| `category_growth`     | With 3 full months before the last closed one: a category ≥ 130 % of its average over those months and a difference ≥ 5 % of the closed months' average expense | medium   | That category's Movements   |
+| `budget_exceeded`     | A current month budget with spent ≥ 100 %                                                                                                                       | high     | Budgets                     |
+| `goal_at_risk`        | An active goal "En riesgo"                                                                                                                                      | medium   | Goals                       |
+| `high_utilization`    | An active card with utilization ≥ 70 %                                                                                                                          | medium   | Debts                       |
+| `highest_rate_first`  | ≥ 2 active cards or loans with a balance and a rate > 0; it points to the one with the highest monthly rate                                                     | low      | Debts                       |
+| `overdue_payment`     | A "Vencida" debt or an overdue recurring expense occurrence                                                                                                     | high     | Debts or Recurring expenses |
+| `low_cushion`         | The cushion factor included and < 3 months                                                                                                                      | medium   | Goals                       |
+| `unbudgeted_spending` | ≥ 2 categories with expenses in the current month and no budget                                                                                                 | low      | Budgets                     |
+| `irregular_records`   | The current month's regularity < 50 %, only with enough data                                                                                                    | low      | Movements                   |
+| `negative_account`    | An active wallet or bank with a balance as of today < 0 (`isNegativeAccount`; `cash` and `other` don't count)                                                   | high     | Accounts                    |
+
+- **Order:** severity (high, medium, low) and then descending amount
+  (deficit, overage, shortfall, interest…). The first 3 not hidden go to the
+  Summary.
+- **Ocultar este mes** (hide this month) stores
+  `(rule, entity_key, current month)` in `dismissed_recommendations`. The
+  recommendation moves to "Ocultas este mes" and comes back the next month if
+  the condition still holds. **Mostrar de nuevo** deletes the row. They're
+  never dismissed forever.
+- A hidden row whose condition no longer holds isn't shown anywhere and
+  needs no cleanup.
+
+### Security
+
+- RLS on `dismissed_recommendations`: `select` with `is_workspace_owner`;
+  `insert` and `delete` with `is_workspace_writable` (SPEC 11); no `update`.
+  A `check` limits `rule` to Personal's and Empresa's keys.
+- The score's three RPCs are `security invoker` and `stable`, and only
+  `authenticated` runs them. With someone else's workspace they return no
+  data.
+- `dismissRecommendation(workspaceId, rule, entityKey)` and
+  `restoreRecommendation` resolve the workspace with
+  `requireWritableWorkspace` and validate with Zod the rule against its
+  workspace type's keys and the entity.
+
+## Import
+
+The `/dashboard/personal/import` page, reached from the "Importar" button in
+Movements and its empty state, in the Budgets' Recurring expenses tab, in
+Debts and in Goals. It isn't in the aside: importing is occasional. It
+imports into the Personal workspace with **one target per import**:
+movements, recurring expenses, debt payments and adjustments, or goal
+contributions and withdrawals (see [Targets](#targets)).
+
+- The file **is read in the browser** (`read-excel-file` for `.xlsx` and
+  `papaparse` for `.csv`, loaded with `import()` only when the file is
+  chosen). Only the already mapped rows reach the server. The file isn't
+  stored.
+- The wizard's state lives on the client and is lost on reload.
+
+### Formats and limits
+
+| Limit           | Value                                                  |
+| --------------- | ------------------------------------------------------ |
+| Formats         | `.xlsx` (one or several sheets) and `.csv` (one sheet) |
+| Size            | 5 MB, validated before reading                         |
+| Rows per import | 2,000 rows with data, across all chosen sheets         |
+| Action payload  | `serverActions.bodySizeLimit` at `2mb`                 |
+| CSV delimiter   | Detected by `papaparse` (`,`, `;`, tab…)               |
+
+### Steps
+
+1. **File:** target ("¿Qué vas a importar?") and a drop zone or picker. The
+   target is preloaded with `?target=` (`transactions`,
+   `recurring_expenses`, `debt_entries`, `goal_contributions`; an invalid
+   value falls back to movements). Changing it resets the mapping.
+2. **Table:** sheets with checkboxes, the detected table, adjusting the
+   header row and the columns, and the first 5 rows.
+3. **Columns:** a `select` per field with the suggestion, the type mode, the
+   date format and the mapping of the type values.
+4. **Categories:** each (type, source value) pair goes to an existing
+   category, a new one or "No importar". For debts and goals this step is
+   **Deudas** or **Metas** (see [Targets](#targets)).
+5. **Preview:** counters by status, a filter, a table of 100 rows per page
+   with checkboxes and "Importar N movimientos".
+6. **Summary:** imported, skipped, skipped duplicates and with errors.
+
+### Table detection
+
+- **Headers:** a row with ≥ 3 contiguous text cells whose next non-empty
+  row, within the same range, has a date-like cell and a number-like one.
+  The range is the contiguous stretch of non-empty cells; a row can give
+  several tables if at least one empty column separates them.
+- **End:** 3 empty rows in a row within the range, or the end of the sheet.
+- Without detection, row 1 is used with all the columns that have data.
+- **Several sheets:** the first checked sheet defines the table and the
+  mapping. In the others, a table with the same normalized headers
+  (lowercase, no accents or extra spaces) is searched for, whatever column it
+  starts at. Those that don't match are marked "No coincide" and excluded.
+
+### Mapping
+
+Fields: date, amount, type, income, expense, category, description, note and
+account (the Método column, SPEC 08c). Columns without a target are ignored.
+Headers that suggest each field (Spanish and English spreadsheets):
+
+| Field            | Headers                                            |
 | ---------------- | -------------------------------------------------- |
 | `date`           | fecha, date, día                                   |
 | `amount`         | monto, valor, importe, amount                      |
@@ -2126,806 +2197,828 @@ Encabezados que sugieren cada campo:
 | `note`           | nota, observación, comentario                      |
 | `account`        | método, medio de pago, forma de pago, cuenta       |
 
-**Tipo**, en 3 modos:
+**Type**, in 3 modes:
 
-- **Columna con valores:** cada valor distinto se mapea a ingreso, gasto u
-  "Omitir fila". Se sugiere entrada / ingreso / income → ingreso y salida /
-  gasto / egreso / expense → gasto. Un valor sin asignar da "Tipo
-  desconocido".
-- **Signo del monto:** negativo → gasto, positivo → ingreso.
-- **Dos columnas:** la columna con valor ≠ 0. Ambas > 0 da "Ingreso y gasto a
-  la vez".
+- **A column with values:** each distinct value is mapped to income,
+  expense or "Omitir fila" (skip row). entrada / ingreso / income → income and
+  salida / gasto / egreso / expense → expense are suggested. An unassigned
+  value gives "Tipo desconocido".
+- **The amount's sign:** negative → expense, positive → income.
+- **Two columns:** the column with a value ≠ 0. Both > 0 gives "Ingreso y
+  gasto a la vez".
 
-**Categorías:** cada par (tipo, valor de origen) se mapea. Se sugiere la
-categoría del mismo tipo con ese nombre (sin distinguir mayúsculas ni tildes)
-o una nueva con el valor de origen (máximo 40 caracteres). Sin columna de
-categoría, todo va a "Otros ingresos" u "Otros gastos". Un valor vacío es el
-par (tipo, "Sin categoría"). Las archivadas no aparecen como destino. Las
-nuevas se crean con `receipt` / `slate` (gasto) o `coins` / `lime` (ingreso).
+**Categories:** each (type, source value) pair is mapped. The category of the
+same type with that name (case- and accent-insensitive) is suggested, or a
+new one with the source value (at most 40 characters). Without a category
+column, everything goes to "Otros ingresos" or "Otros gastos". An empty value
+is the (type, "Sin categoría") pair. Archived ones don't appear as a target.
+New ones are created with `receipt` / `slate` (expense) or `coins` / `lime`
+(income).
 
-**Cuentas:** con la columna Método mapeada, el paso 4 agrega una sección
-"Cuentas": cada valor distinto con su número de filas y un `select` con las
-cuentas activas, "Crear «valor»" y "Sin cuenta". Se sugiere la cuenta con ese
-nombre normalizado o una nueva (máximo 40 caracteres); un valor vacío va a
-"Sin cuenta". La cuenta no omite filas. Las nuevas se crean como "Otra"
-(`wallet` / `slate`) y se quedan al deshacer. Sin columna, los movimientos
-quedan sin cuenta. Las filas "Traspaso" del Excel siguen yendo a "No
-importar".
+**Accounts:** with the Método column mapped, step 4 adds an "Cuentas"
+section: each distinct value with its row count and a `select` with the
+active accounts, "Crear «valor»" and "Sin cuenta". The account with that
+normalized name is suggested, or a new one (at most 40 characters); an empty
+value goes to "Sin cuenta". The account doesn't skip rows. New ones are
+created as "Otra" (`wallet` / `slate`) and stay after an undo. Without the
+column, movements are left without an account. The Excel's "Traspaso" rows
+still go to "No importar".
 
-### Normalización por fila
+### Per-row normalization
 
-| Campo       | Regla                                                                                                                                                                                                                           | Error                  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| Fecha       | Celda fecha de Excel → componentes UTC (`read-excel-file` la entrega a las 00:00 UTC). Número entre 20.000 y 80.000 → serie de Excel. Texto → DD/MM/AAAA (por defecto), MM/DD/AAAA o AAAA-MM-DD. Entre 2000-01-01 y hoy + 1 año | "Fecha inválida"       |
-| Monto       | Texto con coma y punto: el último separador es el decimal. Con uno solo, formato es-CO. Signo como `-50.000`, `50.000-` o `(50.000)`. Redondeo a 2 decimales; > 0 y ≤ 999.999.999.999,99                                        | "Monto inválido"       |
-| Descripción | Recortada; vacía → valor de categoría de origen. Más de 120 caracteres se recorta con aviso                                                                                                                                     | "Falta la descripción" |
-| Nota        | Opcional; más de 500 caracteres se recorta                                                                                                                                                                                      | —                      |
+| Field       | Rule                                                                                                                                                                                                                           | Error                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| Date        | Excel date cell → UTC components (`read-excel-file` delivers it at 00:00 UTC). A number between 20,000 and 80,000 → Excel serial. Text → DD/MM/YYYY (default), MM/DD/YYYY or YYYY-MM-DD. Between 2000-01-01 and today + 1 year | "Fecha inválida"       |
+| Amount      | Text with a comma and a dot: the last separator is the decimal one. With only one, es-CO format. A sign like `-50.000`, `50.000-` or `(50.000)`. Rounded to 2 decimals; > 0 and ≤ 999,999,999,999.99                           | "Monto inválido"       |
+| Description | Trimmed; empty → the source category value. More than 120 characters is trimmed with a notice                                                                                                                                  | "Falta la descripción" |
+| Note        | Optional; more than 500 characters is trimmed                                                                                                                                                                                  | —                      |
 
-- Una fila **sin fecha ni monto** es vacía: no se muestra y suma en omitidas.
-- Una fila con tipo "Omitir fila" o categoría "No importar" queda **omitida**
-  con el motivo, aunque tenga otros errores.
+- A row **without a date or an amount** is empty: it isn't shown and counts
+  as skipped.
+- A row with the "Omitir fila" type or the "No importar" category is
+  **skipped** with the reason, even if it has other errors.
 
-### Duplicados
+### Duplicates
 
-- Clave: `fecha | tipo | monto con 2 decimales | descripción normalizada`
-  (minúsculas, sin tildes, espacios colapsados).
-- Se compara contra los movimientos del rango `[min fecha, max fecha]` del
-  archivo (`transactions_for_duplicates`) y contra filas anteriores del mismo
-  archivo.
-- Una fila duplicada queda **desmarcada** con "Posible duplicado de un
-  movimiento del DD/MM/AAAA" o "Posible duplicado de la fila N (Hoja)". El
-  usuario puede marcarla.
+- Key: `date | type | amount with 2 decimals | normalized description`
+  (lowercase, no accents, collapsed spaces).
+- It's compared against the movements in the file's
+  `[min date, max date]` range (`transactions_for_duplicates`) and against
+  earlier rows of the same file.
+- A duplicate row is left **unchecked** with "Posible duplicado de un
+  movimiento del DD/MM/AAAA" or "Posible duplicado de la fila N (Hoja)". The
+  user can check it.
 
-### Guardado, historial y deshacer
+### Saving, history and undo
 
-- `import_transactions` guarda **todo o nada**: crea la fila de `imports` con
-  sus stats, las categorías y cuentas nuevas y los movimientos con
-  `import_id`. Los
-  `check` y el trigger `check_transaction_category` siguen aplicando.
-- Stats: `read` (filas con datos), `imported`, `skipped` ("No importar",
-  desmarcadas y vacías), `duplicates` (duplicadas no incluidas) y `errors`.
-- El historial, bajo el asistente, muestra archivo, hojas, fecha, stats y
-  estado. **Deshacer** está disponible siempre: pide confirmación con el
-  número de movimientos, borra todos los del import (también los editados
-  después) y lo deja "Deshecho". Las categorías creadas se quedan. Un pago de
-  deuda enlazado queda sin movimiento.
+- `import_transactions` saves **all or nothing**: it creates the `imports`
+  row with its stats, the new categories and accounts and the movements with
+  `import_id`. The `check`s and the `check_transaction_category` trigger
+  still apply.
+- Stats: `read` (rows with data), `imported`, `skipped` ("No importar",
+  unchecked and empty), `duplicates` (duplicates not included) and `errors`.
+- The history, below the wizard, shows the file, sheets, date, stats and
+  status. **Deshacer** (undo) is always available: it asks for confirmation
+  with the number of movements, deletes all of the import's (also those
+  edited later) and leaves it "Deshecho". Created categories stay. A linked
+  debt payment is left without a movement.
 
-### Destinos
+### Targets
 
-Cada importación tiene un solo destino. Para cargar gastos fijos y aportes
-del mismo archivo se corre el asistente dos veces. Las deudas y metas **no se
-crean** al importar: se crean antes en su página. Sin deudas (o metas)
-activas, su destino aparece deshabilitado con "Primero crea una deuda" (o
-"una meta").
+Each import has a single target. To load recurring expenses and
+contributions from the same file, the wizard is run twice. Debts and goals
+**aren't created** when importing: they're created beforehand on their page.
+Without active debts (or goals), their target appears disabled with "Primero
+crea una deuda" (or "una meta").
 
-Fechas y montos siguen las reglas de [Normalización por
-fila](#normalización-por-fila). Los campos con \* son obligatorios.
+Dates and amounts follow the
+[Per-row normalization](#per-row-normalization) rules. Fields with \* are
+required.
 
-**Gastos fijos** (`recurring_expenses`, siempre activos al importar):
+**Recurring expenses** (`recurring_expenses`, always active when imported):
 
-| Campo      | Encabezados                          | Regla                                                                                                              |
-| ---------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Nombre \*  | nombre, gasto, concepto, descripción | Más de 60 caracteres se recorta con aviso. Vacío → "Falta el nombre"                                               |
-| Monto \*   | monto, valor, importe, cuota         | Valor absoluto                                                                                                     |
-| Categoría  | categoría, rubro                     | Mapeo igual que movimientos, solo de gasto. Sin columna → "Otros gastos"                                           |
-| Frecuencia | frecuencia, periodicidad             | Cada valor → mensual, anual u "Omitir fila" (mensual / mes / monthly, anual / año / yearly). Sin columna → mensual |
-| Día        | día, día de pago, vence              | Entero 1–31. Sin columna → día del inicio                                                                          |
-| Mes        | mes                                  | Solo anuales: 1–12 o nombre en español. Sin valor → mes del inicio de la columna; sin eso, "Falta el mes"          |
-| Inicio     | inicio, desde, fecha                 | Sin columna → primer día del mes actual                                                                            |
-| Fin        | fin, hasta                           | Opcional, ≥ inicio                                                                                                 |
+| Field     | Headers                              | Rule                                                                                                                      |
+| --------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Name \*   | nombre, gasto, concepto, descripción | More than 60 characters is trimmed with a notice. Empty → "Falta el nombre"                                               |
+| Amount \* | monto, valor, importe, cuota         | Absolute value                                                                                                            |
+| Category  | categoría, rubro                     | Mapping as for movements, expense only. Without a column → "Otros gastos"                                                 |
+| Frequency | frecuencia, periodicidad             | Each value → monthly, yearly or "Omitir fila" (mensual / mes / monthly, anual / año / yearly). Without a column → monthly |
+| Day       | día, día de pago, vence              | Integer 1–31. Without a column → the start's day                                                                          |
+| Month     | mes                                  | Yearly only: 1–12 or a Spanish month name. Without a value → the start column's month; without that, "Falta el mes"       |
+| Start     | inicio, desde, fecha                 | Without a column → the first day of the current month                                                                     |
+| End       | fin, hasta                           | Optional, ≥ start                                                                                                         |
 
-Hace falta mapear Día o Inicio (con uno basta).
+Day or Start must be mapped (one is enough).
 
-**Deudas** (`debt_entries`) y **Metas** (`goal_contributions`):
+**Debts** (`debt_entries`) and **Goals** (`goal_contributions`):
 
-| Campo      | Deudas                                                          | Metas                  |
-| ---------- | --------------------------------------------------------------- | ---------------------- |
-| Fecha \*   | fecha, date, día. No puede ser futura ("Fecha futura")          | Igual                  |
-| Monto \*   | monto, valor, pago, abono                                       | monto, valor, aporte   |
-| Tipo       | tipo, movimiento, concepto                                      | tipo, movimiento       |
-| Deuda/Meta | deuda, tarjeta, préstamo, crédito, entidad                      | meta, objetivo, ahorro |
-| Nota       | nota, descripción, detalle, observación (máximo 120 caracteres) | Igual                  |
+| Field     | Debts                                                            | Goals                  |
+| --------- | ---------------------------------------------------------------- | ---------------------- |
+| Date \*   | fecha, date, día. It can't be in the future ("Fecha futura")     | Same                   |
+| Amount \* | monto, valor, pago, abono                                        | monto, valor, aporte   |
+| Type      | tipo, movimiento, concepto                                       | tipo, movimiento       |
+| Debt/Goal | deuda, tarjeta, préstamo, crédito, entidad                       | meta, objetivo, ahorro |
+| Note      | nota, descripción, detalle, observación (at most 120 characters) | Same                   |
 
-- **Tipo**, en 3 modos:
-  - **Columna con valores:** en deudas, cada valor → Pago, Cargo (ajuste que
-    sube el saldo), Ajuste que baja el saldo u "Omitir fila" (pago / abono → Pago;
-    compra / cargo / interés / cuota de manejo → Cargo). En metas → Aporte,
-    Retiro u "Omitir fila" (aporte / ahorro / depósito → Aporte; retiro /
-    saca → Retiro).
-  - **Signo del monto:** negativo → Pago (o Retiro); positivo → Cargo (o
+- **Type**, in 3 modes:
+  - **A column with values:** for debts, each value → Pago, Cargo (an
+    adjustment that raises the balance), an adjustment that lowers the
+    balance or "Omitir fila" (pago / abono → Pago; compra / cargo / interés /
+    cuota de manejo → Cargo). For goals → Aporte, Retiro or "Omitir fila"
+    (aporte / ahorro / depósito → Aporte; retiro / saca → Retiro).
+  - **The amount's sign:** negative → Pago (or Retiro); positive → Cargo (or
     Aporte).
-  - **Todas son pagos** (o **Todos son aportes**).
-- **Deuda o meta de cada fila:** con la columna, el paso 4 mapea cada valor a
-  una deuda o meta activa o a "No importar" (se sugiere la del mismo nombre).
-  Sin columna, se elige una para todo el archivo y el paso 4 se salta.
-- Las compras con tarjeta siguen siendo **movimientos**: un Cargo sirve para
-  intereses o cuotas de manejo de un extracto.
-- **Saldos en la vista previa:** saldo actual → resultante de cada deuda
-  (`saldo + cargos − pagos − bajas`) o meta (`ahorrado + aportes − retiros`)
-  con filas marcadas. Si alguno queda < 0, "Importar" se deshabilita con "El
-  saldo de «X» quedaría en −$ N".
-- **Casilla "Registrar también como gasto/ingreso"**, desmarcada por defecto:
-  cada pago a un préstamo crea un gasto "Pago <nombre>" en "Deudas" y cada
-  abono de una cuenta por cobrar, un ingreso "Abono <nombre>" en "Cobros",
-  igual que `record_debt_payment`. Solo aparece si algún pago marcado va a un
-  préstamo o cuenta por cobrar; nunca en tarjetas. Se deja desmarcada si esos
-  pagos ya se importaron como movimientos.
+  - **All are payments** (or **All are contributions**).
+- **Each row's debt or goal:** with the column, step 4 maps each value to an
+  active debt or goal or to "No importar" (the one with the same name is
+  suggested). Without the column, one is chosen for the whole file and step 4
+  is skipped.
+- Card purchases are still **movements**: a Cargo is for interest or
+  maintenance fees from a statement.
+- **Balances in the preview:** current balance → resulting balance of each
+  debt (`balance + charges − payments − decreases`) or goal
+  (`saved + contributions − withdrawals`) with checked rows. If any ends up
+  < 0, "Importar" is disabled with "El saldo de «X» quedaría en −$ N".
+- **The "Registrar también como gasto/ingreso" checkbox**, unchecked by
+  default: each loan payment creates a "Pago <name>" expense in "Deudas" and
+  each receivable collection a "Abono <name>" income in "Cobros", just like
+  `record_debt_payment`. It only appears if some checked payment goes to a
+  loan or a receivable; never on cards. It's left unchecked if those payments
+  were already imported as movements.
 
-**Duplicados por destino** (desmarcados por defecto, también contra filas
-anteriores del mismo archivo):
+**Duplicates by target** (unchecked by default, also against earlier rows of
+the same file):
 
-| Destino      | Clave                                         | Compara contra                                   |
-| ------------ | --------------------------------------------- | ------------------------------------------------ |
-| Gastos fijos | Nombre normalizado                            | Todos los gastos fijos del espacio, activos o no |
-| Deudas       | Deuda, pago o ajuste, monto con signo y fecha | Entradas de esas deudas en el rango del archivo  |
-| Metas        | Meta, monto con signo y fecha                 | Aportes de esas metas en el rango del archivo    |
+| Target             | Key                                                 | Compared against                                         |
+| ------------------ | --------------------------------------------------- | -------------------------------------------------------- |
+| Recurring expenses | Normalized name                                     | All of the workspace's recurring expenses, active or not |
+| Debts              | Debt, payment or adjustment, signed amount and date | Those debts' entries in the file's range                 |
+| Goals              | Goal, signed amount and date                        | Those goals' contributions in the file's range           |
 
-**Guardado y deshacer:** cada destino tiene su RPC (`import_recurring_expenses`,
-`import_debt_entries`, `import_goal_contributions`), todo o nada. Deudas y
-metas insertan primero lo que sube el saldo, así el trigger de saldo no falla
-en un estado intermedio. "Deshacer" borra las filas del destino con ese
-`import_id`:
+**Saving and undo:** each target has its RPC (`import_recurring_expenses`,
+`import_debt_entries`, `import_goal_contributions`), all or nothing. Debts
+and goals insert first what raises the balance, so the balance trigger
+doesn't fail on an intermediate state. "Deshacer" deletes the target's rows
+with that `import_id`:
 
-- en deudas también borra los movimientos creados con los pagos;
-- en gastos fijos, los movimientos que pagaban sus ocurrencias quedan sin
-  enlace;
-- si la deuda o meta ya no está activa, o quedaría con saldo negativo, falla
-  sin borrar nada y nombra cuál ("Reactiva la meta «Viaje» para deshacer la
-  importación").
+- for debts it also deletes the movements created with the payments;
+- for recurring expenses, the movements that paid their occurrences are left
+  unlinked;
+- if the debt or goal is no longer active, or would end up with a negative
+  balance, it fails without deleting anything and names which one ("Reactiva
+  la meta «Viaje» para deshacer la importación").
 
-El historial muestra el destino de cada importación y la confirmación usa su
-unidad ("Borrar 3 gastos fijos").
+The history shows each import's target and the confirmation uses its unit
+("Borrar 3 gastos fijos").
 
-### Seguridad
+### Security
 
-- RLS en `imports`: solo `select` con `is_workspace_owner`. Sin políticas de
-  escritura: el historial no se puede falsear desde el cliente.
-- `import_recurring_expenses`, `import_debt_entries` e
-  `import_goal_contributions` son `security definer` con `search_path = ''`,
-  verifican el dueño con la función interna `create_import` (que no se
-  expone) y que cada deuda o meta sea del espacio. Solo las ejecuta
-  `authenticated`.
-- Sus acciones revalidan con Zod y comprueban que las categorías, deudas y
-  metas elegidas sean visibles y estén activas.
-- `import_transactions` y `undo_import` son `security definer` con
-  `search_path = ''` y verifican `is_workspace_owner` al inicio.
-  `transactions_for_duplicates` es `security invoker` y también lo verifica.
-  Las tres solo las ejecuta `authenticated`.
-- `confirmImport` revalida con Zod las filas, las categorías y cuentas nuevas
-  y los stats, y comprueba que las categorías existentes sean visibles, del
-  tipo de la fila y activas, y que las cuentas existentes sean visibles y
-  estén activas.
+- RLS on `imports`: only `select` with `is_workspace_owner`. No write
+  policies: the history can't be forged from the client.
+- `import_recurring_expenses`, `import_debt_entries` and
+  `import_goal_contributions` are `security definer` with
+  `search_path = ''`, verify the owner with the internal `create_import`
+  function (which isn't exposed) and that each debt or goal belongs to the
+  workspace. Only `authenticated` runs them.
+- Their actions revalidate with Zod and check that the chosen categories,
+  debts and goals are visible and active.
+- `import_transactions` and `undo_import` are `security definer` with
+  `search_path = ''` and verify `is_workspace_owner` at the start.
+  `transactions_for_duplicates` is `security invoker` and also verifies it.
+  Only `authenticated` runs the three of them.
+- `confirmImport` revalidates with Zod the rows, the new categories and
+  accounts and the stats, and checks that existing categories are visible,
+  of the row's type and active, and that existing accounts are visible and
+  active.
 
-## Cuenta y perfil
+## Account and profile
 
-`/dashboard/account`, desde "Cuenta" en el menú de usuario. Vive en el layout
-del dashboard (el aside muestra el menú Personal sin ítem activo) y tiene
-cuatro secciones apiladas.
+`/dashboard/account`, from "Cuenta" in the user menu. It lives in the
+dashboard layout (the aside shows the Personal menu without an active item)
+and has four stacked sections.
 
-### Perfil y preferencias
+### Profile and preferences
 
-- **Avatar**: JPG, PNG o WebP de hasta 5 MB. El navegador lo recorta al
-  centro en cuadrado y lo sube como WebP de 256×256 a
-  `avatars/<user_id>/<uuid>.webp`. Queda un solo archivo por usuario.
-  "Quitar foto" vacía la carpeta y vuelve a las iniciales.
-- **Nombre**: de 2 a 80 caracteres, como en el registro.
-- **Email**: solo lectura. El cambio de email vuelve cuando haya servicio de
-  correo.
-- **Moneda**: COP, USD, EUR, MXN, PEN, CLP o ARS (`SITE.currencies`). Solo
-  cambia el formato: los montos guardados no se convierten. COP y CLP se
-  muestran sin decimales.
+- **Avatar**: JPG, PNG or WebP up to 5 MB. The browser crops it square from
+  the center and uploads it as a 256×256 WebP to
+  `avatars/<user_id>/<uuid>.webp`. A single file per user remains. "Quitar
+  foto" empties the folder and goes back to the initials.
+- **Name**: 2 to 80 characters, as on sign-up.
+- **Email**: read-only. Email change comes back when there's an email
+  service.
+- **Currency**: COP, USD, EUR, MXN, PEN, CLP or ARS (`SITE.currencies`). It
+  only changes the format: stored amounts aren't converted. COP and CLP show
+  without decimals.
 
-### Contraseña
+### Password
 
-- Con contraseña: se pide la actual y se verifica antes de cambiarla.
-- Solo OAuth (`has_password()` es `false`): "Crear contraseña" sin pedir la
-  actual. La action revisa `has_password()` en el servidor.
+- With a password: the current one is asked for and verified before changing
+  it.
+- OAuth only (`has_password()` is `false`): "Crear contraseña" without asking
+  for the current one. The action checks `has_password()` on the server.
 
-### Borrado con periodo de gracia
+### Deletion with a grace period
 
-1. El usuario escribe su email exacto en el diálogo de la zona de peligro.
-2. Se borra su avatar (Postgres no puede borrar archivos de Storage), se marca
-   la cuenta con `deletion_requested_at` en `auth.users.raw_app_meta_data` y
-   se cierra la sesión. `/sign-in` muestra la fecha de borrado.
-3. Durante 30 días (`SITE.accountDeletionGraceDays`) puede iniciar sesión:
-   `proxy.ts` lo lleva a `/account-deleted`, con la fecha, "Restaurar cuenta"
-   y "Cerrar sesión". Restaurar quita la marca; todo vuelve salvo la foto.
-4. El job diario de `pg_cron` `purge-deleted-accounts` (08:00 UTC, 03:00 en
-   Bogotá) borra de `auth.users` las cuentas marcadas hace más de 30 días, y
-   en cascada todos sus datos.
+1. The user types their exact email in the danger zone's dialog.
+2. Their avatar is deleted (Postgres can't delete Storage files), the account
+   is marked with `deletion_requested_at` in
+   `auth.users.raw_app_meta_data` and the session is closed. `/sign-in` shows
+   the deletion date.
+3. For 30 days (`SITE.accountDeletionGraceDays`) they can sign in:
+   `proxy.ts` takes them to `/account-deleted`, with the date, "Restaurar
+   cuenta" and "Cerrar sesión". Restoring removes the mark; everything comes
+   back except the photo.
+4. The daily `pg_cron` job `purge-deleted-accounts` (08:00 UTC, 03:00 in
+   Bogotá) deletes from `auth.users` the accounts marked more than 30 days
+   ago, and all their data in cascade.
 
-La marca vive en `app_metadata` y no en `profiles` porque el proxy ya la recibe
-en su `getUser()` y el usuario no la puede editar.
+The mark lives in `app_metadata` and not in `profiles` because the proxy
+already receives it in its `getUser()` and the user can't edit it.
 
-### Seguridad
+### Security
 
-- Bucket `avatars` público para leer, de 1 MB y solo `image/webp`. Sus 4
-  políticas exigen que la primera carpeta sea `auth.uid()`. `setAvatar`
-  además exige la ruta `<user_id>/<uuid>.webp`.
-- `has_password`, `request_account_deletion` y `cancel_account_deletion` son
-  `security definer`, solo tocan la fila de `auth.uid()` y solo las ejecuta
-  `authenticated`. `purge_deleted_accounts` no la ejecuta ningún rol de la
-  API.
-- Las FK que antes eran `on delete restrict` (categorías y cuentas) son
-  `on delete no action`: dentro de la cascada del borrado se revisan al final
-  de la sentencia, y fuera de ella siguen bloqueando borrar una categoría o
-  cuenta en uso.
-- Nada usa la `service_role`.
+- The `avatars` bucket is public for reading, 1 MB and `image/webp` only. Its
+  4 policies require the first folder to be `auth.uid()`. `setAvatar` also
+  requires the path `<user_id>/<uuid>.webp`.
+- `has_password`, `request_account_deletion` and `cancel_account_deletion`
+  are `security definer`, only touch `auth.uid()`'s row and only
+  `authenticated` runs them. No API role runs `purge_deleted_accounts`.
+- The FKs that used to be `on delete restrict` (categories and accounts) are
+  `on delete no action`: inside the deletion cascade they're checked at the
+  end of the statement, and outside it they still block deleting a category
+  or account in use.
+- Nothing uses `service_role`.
 
-## Espacio Empresa
+## Empresa workspace
 
-El usuario crea su empresa desde el estado vacío de `/dashboard/business` y
-registra en ella ventas y costos o gastos operativos. Flujo de caja, reportes,
-score y recomendaciones están en
-[Empresa: flujo de caja, reportes y score](#empresa-flujo-de-caja-reportes-y-score).
+The user creates their business from `/dashboard/business`'s empty state and
+records sales and operating costs or expenses in it. Cash flow, reports,
+score and recommendations are in
+[Empresa: cash flow, reports and score](#empresa-cash-flow-reports-and-score).
 
-### Crear y editar
+### Create and edit
 
-- Dialog "Crear empresa": nombre (2 a 60 caracteres), NIT opcional y sector.
-- El NIT se valida solo por formato: 5 a 10 dígitos y dígito de verificación
-  opcional (`900123456-7`), igual en Zod y en el `check` de la BD. El DV no se
-  valida.
-- El sector es una lista cerrada en `SITE.businessSectors`, validada con Zod
-  (sin `check` en la BD): agregar uno no exige migración.
-- `create_business` (RPC `security invoker`) crea el espacio y su
-  `business_profiles` en una transacción. Al crear, la app lleva a
+- The "Crear empresa" dialog: name (2 to 60 characters), optional NIT (tax
+  id) and sector.
+- The NIT is only validated by format: 5 to 10 digits and an optional check
+  digit (`900123456-7`), the same in Zod and in the database `check`. The
+  check digit isn't validated.
+- The sector is a closed list in `SITE.businessSectors`, validated with Zod
+  (no database `check`): adding one doesn't require a migration.
+- `create_business` (a `security invoker` RPC) creates the workspace and its
+  `business_profiles` in one transaction. On creation, the app goes to
   `/dashboard/business/[id]`.
-- El trigger `seed_workspace_accounts` (SPEC 08c) le crea la cuenta
-  "Efectivo".
-- En Ajustes se editan nombre, NIT y sector. El nombre se ve en el aside.
+- The `seed_workspace_accounts` trigger (SPEC 08c) creates its "Efectivo"
+  account.
+- Name, NIT and sector are edited in Settings. The name shows in the aside.
 
-### Límite
+### Limit
 
-- Cada usuario tiene **una** empresa. `business_workspace_limit()` devuelve
-  `1` y es el único punto a cambiar con un plan premium.
-- El trigger `check_business_limit` lanza "Alcanzaste el límite de empresas".
-  Una empresa programada para borrar cuenta para el límite, así restaurarla
-  nunca choca con otra activa.
-- `SITE.businessLimit` refleja el valor en la UI. La BD es la que manda.
-- Las rutas (`/dashboard/business/[id]`) y el selector de empresa del aside
-  ya soportan varias. El selector solo se pinta con más de una.
+- Each user has **one** business. `business_workspace_limit()` returns `1`
+  and is the only place to change with a premium plan.
+- The `check_business_limit` trigger raises "Alcanzaste el límite de
+  empresas". A business scheduled for deletion counts toward the limit, so
+  restoring it never clashes with another active one.
+- `SITE.businessLimit` mirrors the value in the UI. The database has the
+  final say.
+- The routes (`/dashboard/business/[id]`) and the aside's business switcher
+  already support several. The switcher only paints with more than one.
 
-### Rutas
+### Routes
 
-- `/dashboard/business/[id]` lo valida su layout: un `id` ajeno, inexistente
-  o del espacio Personal da 404.
-- Navegación: Resumen, Movimientos, Cuentas, Flujo de caja, Reportes,
-  Recomendaciones y Ajustes.
-- El registro rápido del header registra en la empresa de la ruta.
+- `/dashboard/business/[id]` is validated by its layout: someone else's
+  `id`, a nonexistent one or the Personal workspace's gives 404.
+- Navigation: Resumen, Movimientos, Cuentas, Flujo de caja, Reportes,
+  Recomendaciones and Ajustes.
+- The header's quick record records in the route's business.
 
-### Categorías de negocio
+### Business categories
 
-- `categories.scope` indica a qué tipo de espacio pertenece una categoría. Las
-  del sistema tienen su scope en la semilla. Las propias toman el tipo de su
-  espacio por trigger (`set_category_scope`).
-- Un espacio solo ve y usa las categorías de su scope: Personal no lista
-  categorías de negocio, ni Empresa las personales.
-  `check_transaction_category` y `check_expense_category` lo exigen en la BD.
-- Semilla de negocio:
-  - Ingresos: Ventas de productos, Ventas de servicios y Otros ingresos.
-  - Gastos: Costo de ventas, Sueldos y honorarios, Arriendo, Servicios
+- `categories.scope` says which workspace type a category belongs to. System
+  ones have their scope in the seed. Own ones take their workspace's type via
+  a trigger (`set_category_scope`).
+- A workspace only sees and uses the categories of its scope: Personal
+  doesn't list business categories, nor Empresa personal ones.
+  `check_transaction_category` and `check_expense_category` enforce it in the
+  database.
+- Business seed:
+  - Income: Ventas de productos, Ventas de servicios and Otros ingresos.
+  - Expenses: Costo de ventas, Sueldos y honorarios, Arriendo, Servicios
     públicos, Marketing y publicidad, Transporte y logística, Software y
-    herramientas, Impuestos y tasas, Comisiones bancarias y Otros gastos
+    herramientas, Impuestos y tasas, Comisiones bancarias and Otros gastos
     operativos.
-- Las funciones que buscan categorías del sistema por nombre ("Deudas",
-  "Cobros") filtran `scope = 'personal'`.
+- The functions that look up system categories by name ("Deudas", "Cobros")
+  filter `scope = 'personal'`.
 
-### Movimientos de Empresa
+### Empresa movements
 
-- Misma tabla, filtros, totales y paginación que Personal (SPEC 02).
-- Los textos son "Venta" y "Costo o gasto".
-- Campos opcionales, solo en Empresa:
-  - `counterparty`: "Cliente" en ventas, "Proveedor" en costos y gastos (máx.
-    80 caracteres);
-  - `invoice_ref`: "N.º de factura" (máx. 40).
-  - En Personal se guardan como `null` y no se muestran.
-- La búsqueda de Movimientos (tabla y `transaction_totals`) también busca en
-  ellos.
-- Clientes y proveedores son texto libre, no entidades.
+- The same table, filters, totals and pagination as Personal (SPEC 02).
+- The texts are "Venta" (sale) and "Costo o gasto" (cost or expense).
+- Optional fields, Empresa only:
+  - `counterparty`: "Cliente" on sales, "Proveedor" on costs and expenses
+    (max. 80 characters);
+  - `invoice_ref`: "N.º de factura" (max. 40).
+  - In Personal they're stored as `null` and not shown.
+- The Movements search (table and `transaction_totals`) also searches them.
+- Customers and suppliers are free text, not entities.
 
-### Resumen de Empresa
+### Empresa summary
 
-Sobre el mes actual en America/Bogota. Traspasos y ajustes no son ventas ni
-costos.
+Over the current month in America/Bogota. Transfers and adjustments are
+neither sales nor costs.
 
-- Tarjeta "Salud del negocio" arriba: score, banda, variación y las 3
-  recomendaciones principales no ocultas.
-- Tarjetas, con `monthly_totals`:
+- The "Salud del negocio" card at the top: score, band, change and the top 3
+  recommendations not hidden.
+- Cards, with `monthly_totals`:
 
-| Tarjeta          | Cálculo                                               | Sin datos                     |
-| ---------------- | ----------------------------------------------------- | ----------------------------- |
-| Ventas / Costos  | Suma de ingresos / gastos; variación % vs. mes previo | variación "—" si anterior = 0 |
-| Utilidad         | ventas − costos; variación como diferencia en dinero  | diferencia contra 0           |
-| Margen           | utilidad / ventas × 100, puede ser negativo           | "—" si ventas = 0             |
-| Saldo en cuentas | Σ `account_balances.balance` de las cuentas activas   | `$ 0`                         |
+| Card              | Calculation                                           | No data                    |
+| ----------------- | ----------------------------------------------------- | -------------------------- |
+| Ventas / Costos   | Sum of income / expenses; % change vs. previous month | change "—" if previous = 0 |
+| Utilidad (profit) | sales − costs; change as a money difference           | difference against 0       |
+| Margen (margin)   | profit / sales × 100, can be negative                 | "—" if sales = 0           |
+| Saldo en cuentas  | Σ `account_balances.balance` of active accounts       | `$ 0`                      |
 
-- La variación de costos usa color invertido: subir es malo.
-- Barras de ventas vs. costos de los últimos 6 meses (meses vacíos en cero) y
-  dona de costos y gastos por categoría del mes (top 6 + "Otras").
-- Últimos 5 movimientos.
-- Sin movimientos: "Registra tu primera venta" con el botón de nuevo
-  movimiento.
+- The costs' change uses an inverted color: going up is bad.
+- Sales vs. costs bars over the last 6 months (empty months at zero) and a
+  donut of costs and expenses by category for the month (top 6 + "Otras").
+- The last 5 movements.
+- Without movements: "Registra tu primera venta" with the new movement
+  button.
 
-### Borrado con periodo de gracia
+### Deletion with a grace period
 
-- En Ajustes, "Eliminar empresa" abre un `AlertDialog` que exige escribir el
-  nombre exacto. La action lo revalida en el servidor.
-- `request_workspace_deletion` guarda `workspaces.deletion_requested_at`. Es
-  `security definer`, idempotente y solo actúa sobre empresas propias.
-- Mientras la empresa está marcada:
-  - toda ruta de la empresa muestra "Esta empresa se borrará el <fecha>"
-    (marca + `SITE.workspaceDeletionGraceDays`, 30 días) con "Restaurar
+- In Settings, "Eliminar empresa" opens an `AlertDialog` that requires typing
+  the exact name. The action revalidates it on the server.
+- `request_workspace_deletion` stores `workspaces.deletion_requested_at`.
+  It's `security definer`, idempotent and only acts on one's own businesses.
+- While the business is marked:
+  - every route of the business shows "Esta empresa se borrará el <fecha>"
+    (mark + `SITE.workspaceDeletionGraceDays`, 30 days) with "Restaurar
     empresa" (`cancel_workspace_deletion`);
-  - RLS bloquea escribir en sus movimientos, categorías, cuentas, traspasos,
-    ajustes y perfil (`is_workspace_writable`).
-- El job diario de `pg_cron` `purge-deleted-workspaces` (08:15 UTC) corre
-  `purge_deleted_workspaces()`. Borra las empresas marcadas hace más de 30
-  días, en cascada a todas sus tablas.
+  - RLS blocks writing to its movements, categories, accounts, transfers,
+    adjustments and profile (`is_workspace_writable`).
+- The daily `pg_cron` job `purge-deleted-workspaces` (08:15 UTC) runs
+  `purge_deleted_workspaces()`. It deletes the businesses marked more than 30
+  days ago, cascading to all their tables.
 
-### Seguridad
+### Security
 
-- `workspaces` tiene `insert` solo de Empresa y sin marca. El `update` es
-  solo de Empresa y solo de la columna `name` (privilegio de columna): la marca
-  y el `type` no los cambia el usuario. Sin política de `delete`: solo borra
-  la purga.
-- Personal nunca tiene marca (`check workspaces_personal_not_deleted`).
-- `request_workspace_deletion` y `cancel_workspace_deletion` solo las ejecuta
-  `authenticated`. `purge_deleted_workspaces` no la ejecuta ningún rol de la
-  API.
-- Las actions resuelven el espacio con `requireWritableWorkspace(id)`, que
-  exige dueño y sin marca antes de escribir.
-- Nada usa la `service_role`.
+- `workspaces` has `insert` only for Empresa and without a mark. The `update`
+  is only for Empresa and only for the `name` column (column privilege): the
+  user doesn't change the mark or the `type`. No `delete` policy: only the
+  purge deletes.
+- Personal never has a mark (`check workspaces_personal_not_deleted`).
+- Only `authenticated` runs `request_workspace_deletion` and
+  `cancel_workspace_deletion`. No API role runs `purge_deleted_workspaces`.
+- Actions resolve the workspace with `requireWritableWorkspace(id)`, which
+  requires the owner and no mark before writing.
+- Nothing uses `service_role`.
 
-## Empresa: flujo de caja, reportes y score
+## Empresa: cash flow, reports and score
 
-Flujo de caja, Reportes y Recomendaciones de cada empresa. Todo se arma con lo
-registrado: movimientos y saldos de cuentas (SPEC 08c). No hay cuentas por
-cobrar ni por pagar.
+Each business's Cash flow, Reports and Recommendations. Everything is built
+from what's recorded: movements and account balances (SPEC 08c). There are
+no accounts receivable or payable.
 
-### Flujo de caja
+### Cash flow
 
-Página `/dashboard/business/[id]/cash-flow`. Usa el selector de periodo de
-Reportes (mes, trimestre, año o rango de hasta 24 meses); por defecto, el año
-actual.
+The `/dashboard/business/[id]/cash-flow` page. It uses Reports' period
+selector (month, quarter, year or a range of up to 24 months); the current
+year by default.
 
-| Columna                    | Cálculo                                                              |
-| -------------------------- | -------------------------------------------------------------------- |
-| Entradas                   | ventas del mes (`monthly_totals.income`), con o sin cuenta           |
-| Salidas                    | costos y gastos del mes (`monthly_totals.expense`), con o sin cuenta |
-| Neto                       | entradas − salidas                                                   |
-| Saldo en cuentas al cierre | `account_monthly_balances` del mes                                   |
+| Column                     | Calculation                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| Entradas (money in)        | the month's sales (`monthly_totals.income`), with or without an account               |
+| Salidas (money out)        | the month's costs and expenses (`monthly_totals.expense`), with or without an account |
+| Neto (net)                 | money in − money out                                                                  |
+| Saldo en cuentas al cierre | the month's `account_monthly_balances`                                                |
 
-- `account_monthly_balances` suma, al fin de cada mes, las cuentas **activas
-  hoy**: el saldo inicial si la cuenta se creó (en Bogotá) hasta ese día, más
-  ingresos − gastos con cuenta, ± traspasos y + ajustes hasta ese día. Mismas
-  reglas que `account_balances`, así que el cierre del mes actual coincide con
-  "Saldo en cuentas" de la página Cuentas cuando no hay movimientos futuros.
-- Traspasos y ajustes no son entradas ni salidas, pero sí mueven el saldo.
-- El neto y la variación del saldo no cuadran cuando hay movimientos sin
-  cuenta o ajustes. La página avisa "N movimientos del periodo no tienen
-  cuenta y no mueven el saldo" con un enlace a esos movimientos.
-- Gráfica de barras de entradas y salidas con línea de saldo al cierre, tabla
-  mes a mes y saldo a hoy de cada cuenta activa con el total.
+- `account_monthly_balances` adds up, at the end of each month, the accounts
+  **active today**: the opening balance if the account was created (in
+  Bogotá) up to that day, plus income − expenses with an account,
+  ± transfers and + adjustments up to that day. The same rules as
+  `account_balances`, so the current month's close matches Accounts' "Saldo
+  en cuentas" when there are no future movements.
+- Transfers and adjustments are neither money in nor money out, but they do
+  move the balance.
+- Net and the balance change don't match when there are movements without an
+  account or adjustments. The page warns "N movimientos del periodo no
+  tienen cuenta y no mueven el saldo" with a link to those movements.
+- A bar chart of money in and money out with a closing balance line, a
+  month-by-month table and the balance as of today of each active account
+  with the total.
 
-### Reportes de Empresa
+### Empresa reports
 
-Página `/dashboard/business/[id]/reports`: la misma de Personal (SPEC 03) con
-"Ventas" y "Costos y gastos". El toggle arranca en costos y gastos y las filas
-de la tabla abren los Movimientos de la empresa.
+The `/dashboard/business/[id]/reports` page: the same as Personal's
+(SPEC 03) with "Ventas" and "Costos y gastos". The toggle starts on costs and
+expenses and the table's rows open the business's Movements.
 
-### Periodo de un mes
+### A month's period
 
-Mismas definiciones que el score de Personal (ventana, meses cerrados,
-semanas de ventana, referencia), con ingresos = ventas y gastos = costos y
-gastos. Además:
+The same definitions as Personal's score (window, closed months, window
+weeks, reference), with income = sales and expenses = costs and expenses.
+Also:
 
-| Concepto               | Definición                                                                  |
-| ---------------------- | --------------------------------------------------------------------------- |
-| Costo promedio         | `Σ costos de los meses cerrados (hasta 3) / número de meses cerrados`       |
-| Saldo en cuentas       | `account_monthly_balances` al fin de `M`                                    |
-| Trimestre reciente     | Los 3 meses cerrados anteriores a `M`                                       |
-| Trimestre previo       | Los 3 meses cerrados anteriores al trimestre reciente                       |
-| Meses cerrados del año | Hasta 6 meses cerrados anteriores a `M`, desde el mes del primer movimiento |
+| Concept                  | Definition                                                        |
+| ------------------------ | ----------------------------------------------------------------- |
+| Average cost             | `Σ the closed months' costs (up to 3) / number of closed months`  |
+| Balance in accounts      | `account_monthly_balances` at the end of `M`                      |
+| Recent quarter           | The 3 closed months before `M`                                    |
+| Previous quarter         | The 3 closed months before the recent quarter                     |
+| The year's closed months | Up to 6 closed months before `M`, from the first movement's month |
 
-Datos suficientes: ventas de la ventana > 0 y primer movimiento de hace al
-menos 30 días. Los motivos son "Registra tus ventas" y "Necesitamos 30 días de
+Enough data: the window's sales > 0 and a first movement at least 30 days
+old. The reasons are "Registra tus ventas" and "Necesitamos 30 días de
 registros (faltan N días)".
 
-### Factores y pesos
+### Factors and weights (Empresa)
 
-Se calcula al vuelo, sin `score_snapshots`, con la mecánica del score de
-Personal (`src/features/score/curves.ts`): interpolación lineal con tope en
-los extremos, exclusión y reescalado, bandas, variación e histórico de 12
-meses. Los factores y reglas están en `src/features/business-score/`.
+Calculated on the fly, without `score_snapshots`, with Personal's score
+mechanics (`src/features/score/curves.ts`): linear interpolation capped at the
+ends, exclusion and rescaling, bands, change and a 12-month history. The
+factors and rules are in `src/features/business-score/`.
 
-| Factor                  | Peso | Dato                                                           | Curva                               | Excluido si                                       |
-| ----------------------- | ---- | -------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------- |
-| Margen neto             | 30   | `(ventas − costos) / ventas` de la ventana                     | ≤ 0 % → 0; ≥ 20 % → 100             | nunca                                             |
-| Liquidez                | 25   | `max(saldo en cuentas, 0) / costo promedio`, en meses          | 0 → 0; ≥ 3 → 100                    | sin meses cerrados o costo promedio 0             |
-| Crecimiento de ventas   | 15   | `(ventas del trimestre reciente − previo) / ventas del previo` | ≤ −20 % → 0; 0 % → 50; ≥ 20 % → 100 | menos de 6 meses cerrados o ventas del previo = 0 |
-| Meses con utilidad      | 15   | % de meses cerrados del año con ventas > costos                | 0 % → 0; 100 % → 100                | sin meses cerrados                                |
-| Concentración de costos | 10   | % de los costos de la ventana en la categoría de mayor costo   | ≤ 30 % → 100; ≥ 70 % → 0            | costos de la ventana = 0                          |
-| Regularidad             | 5    | semanas de ventana con ≥ 1 movimiento / semanas de ventana     | 0 % → 0; 100 % → 100                | nunca                                             |
+| Factor                                       | Weight | Data                                                     | Curve                               | Excluded if                                        |
+| -------------------------------------------- | ------ | -------------------------------------------------------- | ----------------------------------- | -------------------------------------------------- |
+| Margen neto (net margin)                     | 30     | the window's `(sales − costs) / sales`                   | ≤ 0 % → 0; ≥ 20 % → 100             | never                                              |
+| Liquidez (liquidity)                         | 25     | `max(balance in accounts, 0) / average cost`, in months  | 0 → 0; ≥ 3 → 100                    | no closed months or average cost 0                 |
+| Crecimiento de ventas (sales growth)         | 15     | `(recent quarter's sales − previous) / previous's sales` | ≤ −20 % → 0; 0 % → 50; ≥ 20 % → 100 | fewer than 6 closed months or previous's sales = 0 |
+| Meses con utilidad (profitable months)       | 15     | % of the year's closed months with sales > costs         | 0 % → 0; 100 % → 100                | no closed months                                   |
+| Concentración de costos (cost concentration) | 10     | % of the window's costs in the costliest category        | ≤ 30 % → 100; ≥ 70 % → 0            | the window's costs = 0                             |
+| Regularidad (regularity)                     | 5      | window weeks with ≥ 1 movement / window weeks            | 0 % → 0; 100 % → 100                | never                                              |
 
-- **Score:** `round(Σ (peso × puntos) / Σ pesos incluidos)`. Bandas iguales a
-  Personal: Débil, Regular, Bueno y Excelente.
-- **Liquidez** usa el saldo real en cuentas (saldos iniciales y ajustes
-  incluidos), no el balance acumulado.
-- **Crecimiento** compara trimestres cerrados: el mes en curso, parcial, haría
-  caer el crecimiento cada inicio de mes.
+- **Score:** `round(Σ (weight × points) / Σ included weights)`. Bands the same
+  as Personal: Débil, Regular, Bueno and Excelente.
+- **Liquidity** uses the real balance in accounts (opening balances and
+  adjustments included), not the accumulated balance.
+- **Growth** compares closed quarters: the ongoing, partial month would make
+  growth drop at the start of every month.
 
-Ejemplo: hoy 31 oct 2026, primer movimiento el 1 de abril, ventas de
-9.000.000 de abril a junio y 10.000.000 de julio a octubre, costos de
-8.500.000 cada mes ("Costo de ventas" 60 %), saldo en cuentas de 12.750.000 y
-movimientos cada semana. Margen 15 % → 75; liquidez 1,5 meses → 50;
-crecimiento +11,11 % → 77,78; meses con utilidad 6 de 6 → 100; concentración
-60 % → 25; regularidad → 100. Score **69, Bueno**.
+Example: today October 31, 2026, first movement on April 1, sales of
+9,000,000 from April to June and 10,000,000 from July to October, costs of
+8,500,000 every month ("Costo de ventas" 60 %), a balance in accounts of
+12,750,000 and movements every week. Margin 15 % → 75; liquidity 1.5 months
+→ 50; growth +11.11 % → 77.78; profitable months 6 of 6 → 100; concentration
+60 % → 25; regularity → 100. Score **69, Bueno**.
 
-### Reglas de recomendación
+### Recommendation rules (Empresa)
 
-Se evalúan sobre hoy y el mes actual, aunque el score esté "Sin datos
-suficientes". Orden, "Ocultar este mes" y "Mostrar de nuevo" iguales a
-Personal, sobre `dismissed_recommendations` de la empresa.
+They're evaluated on today and the current month, even if the score is "Sin
+datos suficientes". Order, "Ocultar este mes" and "Mostrar de nuevo" the same
+as Personal, on the business's `dismissed_recommendations`.
 
-| Regla                  | Condición                                                                                                                            | Severidad | Enlace                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------- | ---------------------------------- |
-| `loss_month`           | Último mes cerrado con costos > ventas                                                                                               | alta      | Reportes de ese mes                |
-| `negative_account`     | Billetera o banco activo con saldo a hoy < 0 (`cash` y `other` no cuentan). Clave y condición compartidas con Personal               | alta      | Cuentas                            |
-| `low_liquidity`        | Factor liquidez incluido en el mes actual y < 1 mes                                                                                  | alta      | Flujo de caja                      |
-| `sales_drop`           | Con 3 meses cerrados antes del último cerrado: ventas del último cerrado ≤ 80 % de su promedio (> 0)                                 | media     | Reportes de ese mes, ventas        |
-| `low_margin`           | Ventas de la ventana > 0 y margen neto de la ventana < 10 %                                                                          | media     | Reportes                           |
-| `cost_growth`          | Con 3 meses completos antes del último cerrado: categoría ≥ 130 % de su promedio de esos meses y diferencia ≥ 5 % del costo promedio | media     | Movimientos de esa categoría y mes |
-| `client_concentration` | Un cliente (`counterparty_totals` de las ventas de la ventana) suma ≥ 50 % de las ventas de la ventana                               | media     | Movimientos de ese cliente, ventas |
-| `cost_concentration`   | Una categoría suma ≥ 50 % de los costos de la ventana                                                                                | baja      | Reportes de costos                 |
-| `missing_accounts`     | Mes actual con movimientos y `(ventas + costos sin cuenta) / (ventas + costos)` ≥ 30 %                                               | baja      | Movimientos sin cuenta             |
-| `irregular_records`    | Regularidad del mes actual < 50 %, solo con datos suficientes. Clave y texto compartidos con Personal                                | baja      | Movimientos                        |
+| Rule                   | Condition                                                                                                                                     | Severity | Link                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------- |
+| `loss_month`           | The last closed month with costs > sales                                                                                                      | high     | That month's Reports                  |
+| `negative_account`     | An active wallet or bank with a balance as of today < 0 (`cash` and `other` don't count). Key and condition shared with Personal              | high     | Accounts                              |
+| `low_liquidity`        | The liquidity factor included in the current month and < 1 month                                                                              | high     | Cash flow                             |
+| `sales_drop`           | With 3 closed months before the last closed one: the last closed month's sales ≤ 80 % of their average (> 0)                                  | medium   | That month's Reports, sales           |
+| `low_margin`           | The window's sales > 0 and the window's net margin < 10 %                                                                                     | medium   | Reports                               |
+| `cost_growth`          | With 3 full months before the last closed one: a category ≥ 130 % of its average over those months and a difference ≥ 5 % of the average cost | medium   | That category's and month's Movements |
+| `client_concentration` | A customer (`counterparty_totals` of the window's sales) adds up to ≥ 50 % of the window's sales                                              | medium   | That customer's Movements, sales      |
+| `cost_concentration`   | A category adds up to ≥ 50 % of the window's costs                                                                                            | low      | Costs Reports                         |
+| `missing_accounts`     | The current month with movements and `(sales + costs without an account) / (sales + costs)` ≥ 30 %                                            | low      | Movements without an account          |
+| `irregular_records`    | The current month's regularity < 50 %, only with enough data. Key and text shared with Personal                                               | low      | Movements                             |
 
-- `client_concentration` agrupa clientes por `lower(btrim())`: "Café Sol" y
-  "café sol " son el mismo. Otra ortografía queda separada; clientes como
-  entidad van en otro spec.
-- En comercio, "Costo de ventas" suele dominar los costos. Por eso la
-  concentración pesa 10 y su regla es de severidad baja. Los umbrales se
-  pueden revisar con datos reales.
+- `client_concentration` groups customers by `lower(btrim())`: "Café Sol"
+  and "café sol " are the same. A different spelling stays separate;
+  customers as an entity go in another spec.
+- In retail, "Costo de ventas" usually dominates costs. That's why
+  concentration weighs 10 and its rule is low severity. The thresholds can be
+  revisited with real data.
 
-### Aproximaciones
+### Approximations
 
-- El estado archivado de las cuentas se toma con su **valor actual**:
-  archivar una cuenta cambia el saldo en cuentas de meses pasados. No hay
-  `archived_at` histórico.
-- Movimientos sin cuenta suman en ventas, costos, entradas y salidas, pero no
-  en el saldo en cuentas.
+- Accounts' archived status is taken with its **current value**: archiving
+  an account changes the balance in accounts of past months. There's no
+  historical `archived_at`.
+- Movements without an account add up in sales, costs, money in and money
+  out, but not in the balance in accounts.
 
-### Estados vacíos
+### Empty states
 
-- Empresa sin movimientos: Resumen, Flujo de caja, Reportes y Recomendaciones
-  muestran "Registra tu primera venta" con el botón de nuevo movimiento.
-- Periodo sin movimientos: "No hay movimientos en este periodo".
-- Sin recomendaciones activas: "Todo en orden por ahora".
-- Score sin datos: los motivos.
+- A business without movements: Summary, Cash flow, Reports and
+  Recommendations show "Registra tu primera venta" with the new movement
+  button.
+- A period without movements: "No hay movimientos en este periodo".
+- Without active recommendations: "Todo en orden por ahora".
+- A score without data: the reasons.
 
-### Seguridad
+### Security
 
-- `account_monthly_balances` y `counterparty_totals` son `security invoker`,
-  `stable` y `search_path = ''`. Solo las ejecuta `authenticated`; con una
-  empresa ajena devuelven ceros o vacío.
-- Ocultar o mostrar una recomendación en una empresa marcada para borrar falla
-  por RLS (`is_workspace_writable`). Una regla de Personal sobre una empresa,
-  o al revés, es un error de validación y no escribe.
-- Ocultar en Empresa no oculta nada en Personal: las filas son por
-  `workspace_id`.
+- `account_monthly_balances` and `counterparty_totals` are
+  `security invoker`, `stable` and `search_path = ''`. Only `authenticated`
+  runs them; with someone else's business they return zeros or empty.
+- Hiding or showing a recommendation on a business marked for deletion fails
+  through RLS (`is_workspace_writable`). A Personal rule on a business, or
+  vice versa, is a validation error and doesn't write.
+- Hiding in Empresa hides nothing in Personal: rows are per `workspace_id`.
 
-## Exportar (SPEC 32 y 33)
+## Export (SPEC 32 and 33)
 
-Desde Reportes (Personal o una empresa), el botón **Exportar** del header
-descarga un libro `.xlsx`, un `.csv` o un reporte `.pdf` de un espacio. El
-Excel y el CSV sirven para trabajar los datos a la manera del usuario; el PDF,
-para **presentarlos** (a un contador, a la familia o a un banco) o
-archivarlos. Google Sheets abre el `.xlsx` y el `.csv` con Archivo →
-Importar; no hay integración con su API.
+From Reports (Personal or a business), the header's **Exportar** button
+downloads a `.xlsx` workbook, a `.csv` or a `.pdf` report of a workspace.
+Excel and CSV are for working with the data the user's own way; the PDF, for
+**presenting** it (to an accountant, the family or a bank) or archiving it.
+Google Sheets opens the `.xlsx` and the `.csv` with File → Import; there's no
+integration with its API.
 
-### Periodo
+### Period
 
-- **Mes**, **Trimestre**, **Año**, **Rango de meses** o **Todo el historial**
-  (del primer mes con un movimiento o traspaso hasta el actual).
-- Solo meses completos, del día 1 al último en `America/Bogota`. El mes actual
-  va hasta hoy y su título dice "(en curso)": un movimiento con fecha futura
-  no entra.
-- Máximo **36 meses** por archivo en Excel y CSV, y **12 meses** en PDF, en el
-  diálogo y en el servidor. Con un historial más largo, **Todo el historial**
-  se deshabilita y se exporta por rangos.
-- El diálogo se prellena con el periodo de Reportes; un rango por días pasa a
-  los meses que contienen sus dos fechas.
-- **Ocultar montos** no aplica: el archivo es del usuario y trae los montos
-  reales (el diálogo lo avisa).
+- **Mes**, **Trimestre**, **Año**, **Rango de meses** or **Todo el
+  historial** (from the first month with a movement or transfer to the
+  current one).
+- Full months only, from day 1 to the last in `America/Bogota`. The current
+  month goes up to today and its title says "(en curso)": a movement with a
+  future date doesn't come in.
+- At most **36 months** per file in Excel and CSV, and **12 months** in PDF,
+  in the dialog and on the server. With a longer history, **Todo el
+  historial** is disabled and it's exported in ranges.
+- The dialog is prefilled with Reports' period; a day range becomes the
+  months that contain its two dates.
+- **Ocultar montos** doesn't apply: the file belongs to the user and carries
+  the real amounts (the dialog says so).
 
-### Nombre del archivo
+### File name
 
-`tesoro-<espacio>-<periodo>.<ext>` (`xlsx`, `csv` o `pdf`): `personal` o el slug del nombre de la
-empresa (sin tildes, máximo 40 caracteres) y `2026-10` (un mes), `2026` (enero
-a diciembre) o `2026-01_2026-10` (otro rango). Ejemplo:
-`tesoro-cafe-nunoa-2026.xlsx`.
+`tesoro-<workspace>-<period>.<ext>` (`xlsx`, `csv` or `pdf`): `personal` or
+the business name's slug (no accents, at most 40 characters) and `2026-10`
+(a month), `2026` (January to December) or `2026-01_2026-10` (another range).
+Example: `tesoro-cafe-nunoa-2026.xlsx`.
 
-### Libro `.xlsx`
+### `.xlsx` workbook
 
-Hojas en orden: **Resumen**, una por mes (`Octubre 2026`, de la más antigua a
-la más reciente) y **Movimientos**.
+Sheets in order: **Resumen**, one per month (`Octubre 2026`, from oldest to
+most recent) and **Movimientos**. Sheet names, headers and texts are in
+Spanish, like the UI.
 
-- **Resumen:** tabla mes a mes con Ingresos, Gastos, Balance, Tasa de ahorro
-  y Saldo en cuentas al cierre (en Empresa: Ventas, Costos y gastos,
-  Utilidad, Margen). Cada celda es una fórmula a la hoja del mes. Totales:
-  suman Ingresos, Gastos y Balance; la tasa es la del total; el saldo, el del
-  último mes.
-- **Hoja de mes de Personal**, secciones apiladas en vertical:
-  1. Resumen del mes;
-  2. Saldos por cuenta;
-  3. Ingresos fijos;
-  4. Gastos fijos;
-  5. Presupuestos;
-  6. Metas;
-  7. Deudas y tarjetas;
-  8. Me deben;
-  9. Movimientos, con los traspasos.
+- **Resumen:** a month-by-month table with Ingresos, Gastos, Balance, Tasa
+  de ahorro and Saldo en cuentas al cierre (in Empresa: Ventas, Costos y
+  gastos, Utilidad, Margen). Each cell is a formula pointing to the month's
+  sheet. Totals: they add up Ingresos, Gastos and Balance; the rate is the
+  total's; the balance, the last month's.
+- **Personal month sheet**, sections stacked vertically:
+  1. The month's summary;
+  2. Balances by account;
+  3. Recurring incomes;
+  4. Recurring expenses;
+  5. Budgets;
+  6. Goals;
+  7. Debts and cards;
+  8. Receivables;
+  9. Movements, with transfers.
 
-  Las secciones 3 a 8 se omiten sin registros que apliquen al mes. Las 1, 2 y
-  9 siempre aparecen ("Sin movimientos este mes").
+  Sections 3 to 8 are skipped without records that apply to the month. 1, 2
+  and 9 always appear ("Sin movimientos este mes").
 
-- **Hoja de mes de Empresa:** Resumen del mes, Saldos por cuenta, Costos por
-  categoría, Ventas, Costos y gastos y, si hubo, Traspasos.
-- **Movimientos:** una tabla plana del periodo (Mes, Fecha, Hora, Tipo,
-  Descripción, Categoría, Cuenta, Destino, Nota, Monto; en Empresa también
-  Contraparte y Factura), con encabezado inmovilizado y autofiltro.
+- **Empresa month sheet:** the month's summary, Balances by account, Costs by
+  category, Sales, Costs and expenses and, if any, Transfers.
+- **Movimientos:** a flat table of the period (Mes, Fecha, Hora, Tipo,
+  Descripción, Categoría, Cuenta, Destino, Nota, Monto; in Empresa also
+  Contraparte and Factura), with a frozen header and autofilter.
 
-Reglas de los datos:
+Data rules:
 
-- Movimientos son ingresos, gastos y traspasos. Los traspasos no suman a
-  ingresos ni gastos. Ajustes, pagos de tarjeta y aportes a metas no van en
-  Movimientos, pero sí mueven **Saldos por cuenta**. Un avance con cuenta va
-  como ingreso (SPEC 36).
-- **Saldos por cuenta** sale de la RPC `account_balances_by_month`, con el
-  mismo cálculo que el saldo de Cuentas. Inicio + entradas − salidas = cierre;
-  un saldo inicial con fecha cuenta como entrada de ese día. Las cuentas
-  archivadas salen si tuvieron saldo o movimientos en el periodo.
-- Los estados (Pagado, Recibido, Pendiente, De hoy, Vencido, Atrasado…) son
-  los mismos de cada página, con hoy en `America/Bogota`.
-- Una deuda, meta o cuenta por cobrar sin saldo ni actividad en el mes, o
-  cerrada antes del mes, no sale en esa hoja.
-- Los totales y el Resumen del mes son fórmulas A1 (`SUM`, `SUMIFS`) con su
-  valor guardado: si el usuario edita un monto, se recalcula; un visor sin
-  motor de cálculo igual ve el número. Excel recalcula al abrir.
-- Formato: montos `"$" #,##0` (COP sin decimales), fechas reales de Excel
-  `dd/mm/yyyy`, hora como texto, porcentajes `0.0%`. Ingresos y ventas en
-  verde, gastos y costos en rojo, traspasos en gris. Impresión A4 vertical,
-  una página de ancho y pie "Tesoro · <hoja> · Página N de M"; en
-  Movimientos, la banda y los encabezados se repiten en cada página.
-- Presentación: las hojas no muestran cuadrícula, así que todo lo que no es
-  una tabla queda en blanco. Cada tabla es un bloque con borde grueso del
-  color del espacio y bordes finos por dentro: banda de título combinada a lo
-  ancho de la tabla (texto blanco grande sobre el color del espacio),
-  encabezados en un tinte claro, filas alternas en blanco y gris muy claro y
-  fila de total con su propio tinte y texto oscuro en negrita. Solo se
-  combinan la banda de título, el aviso "Sin movimientos este mes" y la
-  cabecera de la hoja; datos y totales nunca, para que ordenar, filtrar y las
-  fórmulas sigan funcionando. El ancho de cada columna se ajusta a su
-  contenido, con un mínimo por tipo y un máximo.
+- Movements are income, expenses and transfers. Transfers don't add to
+  income or expenses. Adjustments, card payments and goal contributions don't
+  go in Movimientos, but they do move **Balances by account**. An advance
+  with an account goes as income (SPEC 36).
+- **Balances by account** comes from the `account_balances_by_month` RPC,
+  with the same calculation as Accounts' balance. Opening + in − out =
+  closing; a dated opening balance counts as money in on that day. Archived
+  accounts show if they had a balance or movements in the period.
+- Statuses (Pagado, Recibido, Pendiente, De hoy, Vencido, Atrasado…) are the
+  same as on each page, with today in `America/Bogota`.
+- A debt, goal or receivable without a balance or activity in the month, or
+  closed before the month, doesn't show on that sheet.
+- Totals and the month's summary are A1 formulas (`SUM`, `SUMIFS`) with their
+  stored value: if the user edits an amount, it recalculates; a viewer
+  without a calculation engine still sees the number. Excel recalculates on
+  open.
+- Format: amounts `"$" #,##0` (COP without decimals), real Excel dates
+  `dd/mm/yyyy`, time as text, percentages `0.0%`. Income and sales in green,
+  expenses and costs in red, transfers in gray. A4 portrait printing, one
+  page wide and the footer "Tesoro · <sheet> · Página N de M"; in Movimientos,
+  the band and the headers repeat on every page.
+- Presentation: sheets don't show gridlines, so everything that isn't a table
+  stays blank. Each table is a block with a thick border in the workspace's
+  color and thin borders inside: a merged title band across the table's width
+  (large white text on the workspace's color), headers in a light tint,
+  alternating rows in white and very light gray and a total row with its own
+  tint and bold dark text. Only the title band, the "Sin movimientos este mes"
+  notice and the sheet's header are merged; data and totals never, so
+  sorting, filtering and formulas keep working. Each column's width adjusts
+  to its content, with a minimum per type and a maximum.
 
 ### CSV
 
-Las mismas filas y columnas de la hoja **Movimientos**, para Excel en es-CO:
-UTF-8 con BOM, separador `;`, montos sin separador de miles (`35000`), fecha
-`YYYY-MM-DD` y saltos `\r\n`. Campos con `;`, comillas o saltos van entre
-comillas dobles. Una celda que empieza por `=`, `+`, `-`, `@`, tabulación o
-retorno lleva un apóstrofo delante para que no se ejecute como fórmula.
+The same rows and columns as the **Movimientos** sheet, for Excel in es-CO:
+UTF-8 with BOM, `;` separator, amounts without a thousands separator
+(`35000`), `YYYY-MM-DD` dates and `\r\n` line breaks. Fields with `;`, quotes
+or line breaks go in double quotes. A cell starting with `=`, `+`, `-`, `@`,
+tab or carriage return gets an apostrophe in front so it isn't run as a
+formula.
 
-Con otra configuración regional, Excel puede abrirlo en una sola columna: se
-importa con Datos → Desde texto/CSV y separador `;`. Google Sheets detecta el
-separador al importar.
+With another regional setting, Excel may open it in a single column: it's
+imported with Data → From Text/CSV and the `;` separator. Google Sheets
+detects the separator on import.
 
 ### PDF (SPEC 33)
 
-Un reporte para leer o imprimir, generado en el servidor con **pdfmake**. El
-usuario elige **Tamaño** (A4 por defecto o Carta), **Orientación** (Vertical
-por defecto u Horizontal) y **Tema**:
+A report to read or print, generated on the server with **pdfmake**. The user
+picks **Tamaño** (size; A4 by default or Letter), **Orientación**
+(orientation; Portrait by default or Landscape) and **Tema** (theme):
 
-- **Color** (por defecto): bandas de título con el color del espacio (emerald
-  en Personal, naranja en Empresa) y texto blanco, encabezados de columna con
-  un tinte claro, filas alternas, ingresos y ventas en verde, gastos y costos
-  en rojo, traspasos en gris. Todo par texto/fondo da AA (4.5:1).
-- **Para imprimir**: sin rellenos de color. Títulos con línea debajo,
-  encabezados en negrita, montos en gris oscuro con signo `+` (ingreso,
-  venta) o `−` (gasto, costo; los traspasos sin signo) y gráficas en grises
-  con rayado. Texto ≥ `#4b5563` sobre blanco.
+- **Color** (default): title bands in the workspace's color (emerald in
+  Personal, orange in Empresa) and white text, column headers in a light
+  tint, alternating rows, income and sales in green, expenses and costs in
+  red, transfers in gray. Every text/background pair passes AA (4.5:1).
+- **Para imprimir** (print): no color fills. Titles with a line under them,
+  bold headers, amounts in dark gray with a `+` (income, sale) or `−`
+  (expense, cost; transfers unsigned) sign and charts in grays with hatching.
+  Text ≥ `#4b5563` on white.
 
-Página: A4 (595 × 842 pt) o Carta (612 × 792 pt), márgenes de 40 pt a los
-lados, 72 arriba y 56 abajo; tablas y gráficas toman el ancho útil. Fuente
-Inter embebida (Regular, SemiBold, Bold e Italic). Metadatos: título "Tesoro ·
-<Espacio> · <Periodo>", autor "Tesoro", asunto "Reporte financiero", creador
-"Tesoro <versión>" e idioma `es-CO`.
+Page: A4 (595 × 842 pt) or Letter (612 × 792 pt), 40 pt side margins, 72 at
+the top and 56 at the bottom; tables and charts take the usable width.
+Embedded font (Inter at first; Atkinson Hyperlegible Next since SPEC 51) in
+Regular, SemiBold, Bold and Italic. Metadata: title "Tesoro · <Workspace> ·
+<Period>", author "Tesoro", subject "Reporte financiero", creator "Tesoro
+<version>" and language `es-CO`.
 
-Estructura, cada parte en página nueva:
+Structure, each part on a new page (the report's texts are in Spanish):
 
-1. **Portada**, sin encabezado ni pie: logo, "Reporte financiero", espacio,
-   periodo ("Enero – Octubre 2026"; termina en "(en curso)" si el último mes
-   es el actual), fecha de generación, una introducción y un **QR** a
-   Reportes del espacio con el mismo periodo (mes, trimestre, año o rango de
-   días). La página pide la sesión del dueño: el QR no expone datos.
-2. **Resumen del periodo**: cuatro KPIs (Personal: Ingresos, Gastos,
-   Balance, Tasa de ahorro; Empresa: Ventas, Costos y gastos, Utilidad,
-   Margen) con su variación contra el periodo anterior de igual largo,
-   calculada como en Reportes (la tasa y el margen en puntos, "pp"), y la
-   tabla mes a mes de la hoja Resumen del Excel.
-3. **Gráficas**, en SVG propio (vectoriales, texto seleccionable):
-   Personal: Ingresos vs gastos por mes, Gastos por categoría (dona, top 6 +
-   "Otras"), Top categorías de gasto (top 8) y Saldo en cuentas al cierre;
-   Empresa: Ventas vs costos por mes, Costos por categoría, Top categorías de
-   costo y Utilidad por mes (pérdidas bajo el eje). Montos abreviados ("$ 1,2
-   M"). Con un solo mes, las dos gráficas por mes se cambian por una tarjeta
-   "Un solo mes: compara periodos más largos para ver la tendencia."; sin
-   datos, cada gráfica dice "Sin datos en este periodo".
-4. **Score y recomendaciones**: el score **actual**, al día de generación
-   ("Score al 7 nov 2026"), no un histórico del periodo, con su banda,
-   medidor, tabla de factores (peso, dato y estado) y las recomendaciones
-   activas (las ocultas este mes no salen) con el texto de la pantalla. Sin
-   datos suficientes, los motivos y ningún número.
-5. **Detalle por mes**, en orden cronológico, con las mismas secciones,
-   columnas, omisiones y textos vacíos que las hojas de mes del Excel.
-   - Movimientos de Personal en tabla compacta: en vertical Fecha,
-     Descripción, Categoría, Cuenta ("Origen → Destino" en traspasos) y
-     Monto; en horizontal las 9 columnas de la hoja Movimientos sin Mes.
-   - Empresa no tiene tabla de Movimientos: Ventas y Costos y gastos van con
-     esas mismas 5 columnas en vertical y con las 9 del Excel en horizontal;
-     Traspasos, con sus 6 columnas.
+1. **Cover**, without header or footer: logo, "Reporte financiero",
+   workspace, period ("Enero – Octubre 2026"; it ends in "(en curso)" if the
+   last month is the current one), generation date, an introduction and a
+   **QR** code to the workspace's Reports with the same period (month,
+   quarter, year or day range). The page requires the owner's session: the QR
+   exposes no data.
+2. **Period summary**: four KPIs (Personal: Ingresos, Gastos, Balance, Tasa
+   de ahorro; Empresa: Ventas, Costos y gastos, Utilidad, Margen) with their
+   change against the previous period of equal length, calculated as in
+   Reports (rate and margin in points, "pp"), and the Excel Resumen sheet's
+   month-by-month table.
+3. **Charts**, in our own SVG (vector, selectable text): Personal: income vs
+   expenses per month, expenses by category (donut, top 6 + "Otras"), top
+   expense categories (top 8) and closing balance in accounts; Empresa: sales
+   vs costs per month, costs by category, top cost categories and profit per
+   month (losses below the axis). Abbreviated amounts ("$ 1,2 M"). With a
+   single month, the two per-month charts are replaced by a card "Un solo
+   mes: compara periodos más largos para ver la tendencia."; without data,
+   each chart says "Sin datos en este periodo".
+4. **Score and recommendations**: the **current** score, as of the generation
+   day ("Score al 7 nov 2026"), not a history of the period, with its band,
+   gauge, factors table (weight, data and status) and the active
+   recommendations (those hidden this month don't show) with the on-screen
+   text. Without enough data, the reasons and no number.
+5. **Detail per month**, in chronological order, with the same sections,
+   columns, omissions and empty texts as the Excel's month sheets.
+   - Personal movements in a compact table: in portrait Fecha, Descripción,
+     Categoría, Cuenta ("Origen → Destino" for transfers) and Monto; in
+     landscape the Movimientos sheet's 9 columns without Mes.
+   - Empresa has no Movimientos table: Sales and Costs and expenses go with
+     those same 5 columns in portrait and with the Excel's 9 in landscape;
+     Transfers, with their 6 columns.
 
-Las demás páginas llevan encabezado (logo, "Tesoro · <Espacio>" y periodo,
-con una línea del color del espacio) y pie ("Generado el 7 nov 2026" y
-"Página N de M"; la portada cuenta como página 1). Las tablas repiten el
-encabezado al saltar de página, ninguna fila se parte y una banda de título
-no queda sola al final de una página.
+The other pages carry a header (logo, "Tesoro · <Workspace>" and the period,
+with a line in the workspace's color) and a footer ("Generado el 7 nov 2026"
+and "Página N de M"; the cover counts as page 1). Tables repeat the header
+when breaking across pages, no row is split and a title band isn't left alone
+at the end of a page.
 
-### Seguridad
+### Security
 
 - `GET /api/export/[workspaceId]?format=xlsx|csv|pdf&from=YYYY-MM&to=YYYY-MM`
-  (con PDF, además `size=a4|letter`, `orientation=portrait|landscape` y
-  `theme=color|ink`; si faltan, toman el valor por defecto) lee con la sesión
-  del usuario (clave publicable) y RLS, nunca con `service_role`. Sin sesión
-  responde 401; un espacio ajeno o inexistente, 404; parámetros inválidos,
-  más de 36 meses o más de 12 con PDF ("El PDF admite hasta 12 meses."), 400. Errores en JSON `{ error }`. Respuesta con `Cache-Control: no-store`.
-- Un espacio marcado para borrar también se exporta: es la última forma de
-  sacar los datos.
-- `account_balances_by_month` es `security invoker`, `stable` y
-  `search_path = ''`; solo la ejecuta `authenticated`.
-- Las consultas paginan de 1000 en 1000: un periodo con más filas se exporta
-  completo.
-- `exceljs`, `pdfmake`, `html-to-pdfmake` y `jsdom` corren solo en el
-  servidor; no llegan al navegador. pdfmake no lee archivos ni descarga nada:
-  las fuentes y el logo van en memoria y sus políticas de acceso niegan todo.
-- En el PDF, el HTML solo sirve para textos de Tesoro (introducción y
-  recomendaciones) y pasa por una lista de etiquetas permitidas (`p`,
-  `strong`, `em`, `ul`, `ol`, `li`, `br` y `a` con `https:` o del propio
-  sitio); los valores interpolados se escapan. Notas, descripciones y nombres
-  del usuario van siempre como texto plano, y todo texto de las gráficas SVG
-  se escapa.
+  (with PDF, also `size=a4|letter`, `orientation=portrait|landscape` and
+  `theme=color|ink`; if missing, they take the default value) reads with the
+  user's session (publishable key) and RLS, never with `service_role`.
+  Without a session it answers 401; someone else's or a nonexistent
+  workspace, 404; invalid parameters, more than 36 months or more than 12
+  with PDF ("El PDF admite hasta 12 meses."), 400. Errors in JSON
+  `{ error }`. Response with `Cache-Control: no-store`.
+- A workspace marked for deletion can also be exported: it's the last way to
+  get the data out.
+- `account_balances_by_month` is `security invoker`, `stable` and
+  `search_path = ''`; only `authenticated` runs it.
+- Queries paginate 1000 at a time: a period with more rows is exported in
+  full.
+- `exceljs`, `pdfmake`, `html-to-pdfmake` and `jsdom` only run on the server;
+  they don't reach the browser. pdfmake doesn't read files or download
+  anything: the fonts and the logo go in memory and its access policies deny
+  everything.
+- In the PDF, HTML is only used for Tesoro's own texts (introduction and
+  recommendations) and goes through an allowlist of tags (`p`, `strong`,
+  `em`, `ul`, `ol`, `li`, `br` and `a` with `https:` or the site's own); the
+  interpolated values are escaped. The user's notes, descriptions and names
+  always go as plain text, and every SVG chart text is escaped.
 
-## Agentes de IA (MCP)
+## AI agents (MCP)
 
-Desde SPEC 34 el usuario puede conectar Claude, ChatGPT, Claude Code, Cursor
-u otro agente que hable MCP con una URL (`<SITE_URL>/api/mcp`). El agente
-inicia sesión con la cuenta del usuario y trabaja con sus datos reales:
-registra, pregunta y corrige movimientos y traspasos en Personal y Empresa.
-La guía para el usuario está en `/mcp`; la técnica, en
-[`docs/mcp.md`](mcp.md).
+Since SPEC 34 the user can connect Claude, ChatGPT, Claude Code, Cursor or
+another agent that speaks MCP with a URL (`<SITE_URL>/api/mcp`). The agent
+signs in with the user's account and works with their real data: it records,
+asks about and corrects movements and transfers in Personal and Empresa. The
+user guide is at `/mcp`; the technical one, in [`docs/mcp.md`](mcp.md).
 
-### Conectar
+### Connecting
 
-- El agente abre `/oauth/consent`. Sin sesión, pasa por `/sign-in` y vuelve.
-  Con la cuenta marcada para borrar, va a `/account-deleted`.
-- La pantalla muestra "**<Cliente>** quiere acceder a tu cuenta de Tesoro", el
-  correo de la sesión, qué podrá hacer y el selector **Acceso**: **Leer y
-  escribir** (por defecto) o **Solo lectura**. **Cancelar** deja al agente sin
-  acceso.
-- Una solicitud inválida o vencida muestra "Esta solicitud ya no es válida.
+- The agent opens `/oauth/consent`. Without a session, it goes through
+  `/sign-in` and comes back. With the account marked for deletion, it goes to
+  `/account-deleted`.
+- The screen shows "**<Cliente>** quiere acceder a tu cuenta de Tesoro", the
+  session's email, what it will be able to do and the **Acceso** selector:
+  **Leer y escribir** (read and write, default) or **Solo lectura**
+  (read-only). **Cancelar** leaves the agent without access.
+- An invalid or expired request shows "Esta solicitud ya no es válida.
   Vuelve a conectar desde tu agente.".
 
-### Qué puede hacer
+### What it can do
 
-- **Leer** (con cualquier acceso): espacios, cuentas con saldo, categorías,
-  movimientos y traspasos (con filtros y paginado), resumen del mes, reporte
-  de un periodo (hasta 36 meses), flujo de caja (Empresa), score con
-  factores y recomendaciones, presupuestos, metas, deudas, gastos e ingresos
-  fijos, lo que te deben e historial de operaciones. Presupuestos, metas,
-  deudas, fijos y Me deben solo existen en Personal.
-- **Escribir** (solo con **Leer y escribir**): crear, editar y borrar de 1 a
-  200 movimientos o traspasos por llamada, crear categorías, poner al día una
-  cuenta con un extracto y registrar pagos de deudas, cobros, gastos e
-  ingresos fijos y aportes a metas (SPEC 43).
-- **Crear y editar** (solo con **Leer y escribir**, SPEC 44): cuentas (en
-  Personal y Empresa), deudas, Me deben, gastos e ingresos fijos, metas y
-  presupuestos (solo Personal). Una entidad por llamada.
-- **Revertir** una operación por su id.
-- El agente ve los montos reales aunque **Ocultar montos** esté activo: es
-  una preferencia visual de la app, como en la exportación.
+- **Read** (with any access): workspaces, accounts with balance, categories,
+  movements and transfers (with filters and pagination), the month's
+  summary, a period's report (up to 36 months), cash flow (Empresa), score
+  with factors and recommendations, budgets, goals, debts, recurring
+  expenses and incomes, what you're owed and the operations history. Budgets,
+  goals, debts, recurring items and receivables only exist in Personal.
+- **Write** (only with **Leer y escribir**): create, edit and delete 1 to 200
+  movements or transfers per call, create categories, bring an account up to
+  date with a statement and record debt payments, collections, recurring
+  expenses and incomes and goal contributions (SPEC 43).
+- **Create and edit** (only with **Leer y escribir**, SPEC 44): accounts (in
+  Personal and Empresa), debts, receivables, recurring expenses and incomes,
+  goals and budgets (Personal only). One entity per call.
+- **Undo** an operation by its id.
+- The agent sees the real amounts even if **Ocultar montos** is on: it's a
+  visual preference of the app, as with export.
 
-### Reglas de escritura
+### Write rules
 
-- Mismas validaciones que la app (categoría del tipo correcto, cuenta activa,
-  monto > 0, descripción de 1 a 120 caracteres, nota de hasta 500).
-- **Todo o nada:** se validan todas las filas antes de escribir; si una
-  falla no se guarda ninguna y la respuesta lista los errores por índice. Si
-  algo falla a mitad de camino, se deshace lo escrito y la operación queda
-  **Fallida**.
-- **Vista previa:** con `dry_run` el agente muestra el antes y el después sin
-  guardar.
-- **Pagos de préstamo y cobros de Me deben:** el abono manda. Monto, fecha y
-  hora se cambian en el abono (con las reglas del diálogo de pago) y el
-  movimiento se actualiza con él; la nota va al movimiento. Tipo, categoría,
-  cuenta y descripción no se cambian. Borrar el movimiento borra su abono.
-- Un pago de gasto fijo sigue siendo un gasto y conserva su ocurrencia; un
-  ingreso fijo conserva su enlace y, si cambia el monto, se reparte de nuevo
-  entre sus ocurrencias (SPEC 38). En los movimientos que lee el agente, el
-  vínculo `recurring_income` lleva `allocations` (`due_on` y monto) en vez de
-  una sola fecha.
-- Un espacio marcado para borrar no admite escrituras; sí lecturas.
-- **Crear y editar entidades** (SPEC 44): mismas reglas que sus diálogos.
-  Editar solo cambia los campos que el agente envía. Si falta un dato, un
-  campo no aplica al tipo (p. ej. día de corte en un préstamo) o el nombre
-  repite el de otra activa del mismo tipo, el agente pregunta antes de
-  guardar. El agente no borra ni archiva entidades.
+- The same validations as the app (category of the right type, active
+  account, amount > 0, description of 1 to 120 characters, note of up to
+  500).
+- **All or nothing:** every row is validated before writing; if one fails
+  none is saved and the answer lists the errors by index. If something fails
+  halfway, what was written is undone and the operation ends up **Fallida**
+  (failed).
+- **Preview:** with `dry_run` the agent shows the before and after without
+  saving.
+- **Loan payments and receivable collections:** the debt entry rules. Amount,
+  date and time are changed on the entry (with the payment dialog's rules)
+  and the movement is updated with it; the note goes to the movement. Type,
+  category, account and description don't change. Deleting the movement
+  deletes its entry.
+- A recurring expense payment remains an expense and keeps its occurrence; a
+  recurring income keeps its link and, if the amount changes, it's allocated
+  again across its occurrences (SPEC 38). In the movements the agent reads,
+  the `recurring_income` link carries `allocations` (`due_on` and amount)
+  instead of a single date.
+- A workspace marked for deletion doesn't accept writes; it does accept
+  reads.
+- **Creating and editing entities** (SPEC 44): the same rules as their
+  dialogs. Editing only changes the fields the agent sends. If a value is
+  missing, a field doesn't apply to the type (e.g. statement day on a loan)
+  or the name repeats another active one of the same type, the agent asks
+  before saving. The agent doesn't delete or archive entities.
 
-### Revertir
+### Undo
 
-- Toda escritura del agente queda en el historial con el estado de cada fila
-  antes y después.
-- Revertir borra lo creado, recrea lo borrado con sus mismos ids y vínculos y
-  devuelve lo editado. Es todo o nada: si una fila cambió después (p. ej.
-  desde la app), no revierte nada y dice cuántas cambiaron.
-- Revertir la creación de una cuenta, deuda, fijo, meta o presupuesto falla
-  si ya tiene datos vinculados (movimientos, traspasos, pagos, aportes o
-  fijos que la usan como cuenta por defecto): no borra nada y la operación
-  sigue **Aplicada** para intentarlo después. Revertir una edición devuelve
-  solo los campos de la entidad; sus pagos no cambian.
-- Una operación se revierte una sola vez, hasta 30 días después. No hay
-  rehacer. El job `purge-mcp-operations` borra las operaciones más viejas.
+- Every agent write stays in the history with each row's state before and
+  after.
+- Undo deletes what was created, recreates what was deleted with the same ids
+  and links and restores what was edited. It's all or nothing: if a row
+  changed afterwards (e.g. from the app), it undoes nothing and says how many
+  changed.
+- Undoing the creation of an account, debt, recurring item, goal or budget
+  fails if it already has linked data (movements, transfers, payments,
+  contributions or recurring items that use it as the default account): it
+  deletes nothing and the operation stays **Aplicada** (applied) to try again
+  later. Undoing an edit only restores the entity's fields; its payments don't
+  change.
+- An operation is undone only once, up to 30 days later. There's no redo. The
+  `purge-mcp-operations` job deletes older operations.
 
-### Cuenta → Agentes IA
+### Account → AI agents
 
-- **Tu URL de MCP** con botón **Copiar** y el enlace a `/mcp`.
-- **Agentes conectados:** nombre, fecha de autorización y último uso. Por
-  agente, **Leer y escribir** / **Solo lectura** (aplica en su siguiente
-  llamada) y **Revocar** (con confirmación; su siguiente llamada recibe 401).
-- **Historial:** las últimas 50 operaciones con fecha, agente, espacio,
-  resumen y estado (**Aplicada**, **Revertida** o **Fallida**). **Revertir**
-  en las aplicadas y fallidas de menos de 30 días.
+- **Tu URL de MCP** with a **Copiar** button and the link to `/mcp`.
+- **Connected agents:** name, authorization date and last use. Per agent,
+  **Leer y escribir** / **Solo lectura** (applies on its next call) and
+  **Revocar** (with confirmation; its next call gets 401).
+- **History:** the last 50 operations with date, agent, workspace, summary
+  and status (**Aplicada**, **Revertida** or **Fallida**). **Revertir** on the
+  applied and failed ones under 30 days old.
 
-### Seguridad
+### Security
 
-- OAuth 2.1 con PKCE y registro dinámico del servidor de Supabase. El token
-  del agente solo sirve en `/api/mcp`; un token de sesión del navegador no.
-- Todas las lecturas y escrituras pasan por RLS como el usuario; el servidor
-  nunca usa `service_role`.
-- **120 llamadas por minuto** por usuario (429 con `Retry-After`).
-- Acceso por agente en `mcp_connections`: Supabase OAuth no tiene scopes
-  propios. Un agente sin fila queda en solo lectura.
-- Las descripciones y notas llegan al agente como datos: un texto malicioso
-  en un movimiento podría intentar darle instrucciones. El agente solo actúa
-  sobre datos del propio usuario y toda escritura se puede revertir; `/mcp`
-  lo advierte.
+- OAuth 2.1 with PKCE and dynamic registration from Supabase's server. The
+  agent's token only works on `/api/mcp`; a browser session token doesn't.
+- Every read and write goes through RLS as the user; the server never uses
+  `service_role`.
+- **120 calls per minute** per user (429 with `Retry-After`).
+- Access per agent in `mcp_connections`: Supabase OAuth has no scopes of its
+  own. An agent without a row stays read-only.
+- Descriptions and notes reach the agent as data: a malicious text in a
+  movement could try to give it instructions. The agent only acts on the
+  user's own data and every write can be undone; `/mcp` warns about it.
 
 ## Specs
 
-Tesoro se construye en 13 specs (`specs/`), cada uno sobre los anteriores. El
-detalle de cada uno (objetivo, alcance, modelo y preguntas abiertas) está en
-[`ROADMAP.md`](../ROADMAP.md).
+Tesoro was first planned in 13 specs (`specs/`), each building on the
+previous ones. Each one's detail (goal, scope, model and open questions) is in
+[`ROADMAP.md`](../ROADMAP.md). The specs that followed (14 onward) refine
+and extend them.
 
-1. Autenticación y layout del dashboard ✅
-2. Movimientos personales y categorías
-3. Resumen y reportes con gráficas
-4. Gastos fijos y presupuestos
-5. Metas de ahorro
-6. Tarjetas de crédito y deudas
-7. Score financiero y recomendaciones
-8. Importar desde Excel o CSV (más 8b, gastos fijos, deudas y metas, y 8c,
-   cuentas y traspasos)
-9. Cuenta y perfil
-10. Espacio Empresa: crear y registrar operaciones ✅
-11. Empresa: flujo de caja, reportes, score y recomendaciones
-12. Landing, páginas legales y assets ✅
-13. Lanzamiento v1.0
+1. Authentication and dashboard layout ✅
+2. Personal movements and categories
+3. Summary and reports with charts
+4. Recurring expenses and budgets
+5. Savings goals
+6. Credit cards and debts
+7. Financial score and recommendations
+8. Import from Excel or CSV (plus 8b, recurring expenses, debts and goals,
+   and 8c, accounts and transfers)
+9. Account and profile
+10. Empresa workspace: create and record operations ✅
+11. Empresa: cash flow, reports, score and recommendations
+12. Landing, legal pages and assets ✅
+13. v1.0 launch (published in SPEC 59) ✅

@@ -12,7 +12,7 @@ from scratch or connect to banks: it is fed by the records the user enters
 (income, expenses, debts, goals) and from them it builds clear charts,
 recommendations and a financial health score.
 
-Status: **v1.0.0**. The app is built (see `README.md#roadmap`,
+Status: **v1.1.0**. The app is built (see `README.md#roadmap`,
 `docs/product.md` and `specs/`):
 
 1. Landing (`/`), legal pages (`/legal/*`) and the MCP guide (`/mcp`)

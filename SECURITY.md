@@ -7,13 +7,15 @@ seriously and appreciate every responsible report.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| < 1.0   | :x:                |
+| 1.1.x   | :white_check_mark: |
+| < 1.1   | :x:                |
 
-**Current version**: 1.0.0 — first stable release. It includes the
-three-round security audit and the SPEC 58 hardening (security headers,
+**Current version**: 1.1.0. It adds end-to-end tests in CI, error monitoring
+with Sentry (errors only, production only, with user data stripped before
+sending) and Vercel Web Analytics on the public pages (SPEC 60), on top of
+the three-round security audit and the SPEC 58 hardening (security headers,
 per-user rate limiting, MCP agent authority enforced in the database and a
-hardened CI), with the CI actions up to date (SPEC 59).
+hardened CI).
 
 ## Reporting a vulnerability
 

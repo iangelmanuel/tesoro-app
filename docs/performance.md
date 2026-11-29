@@ -1,178 +1,179 @@
-# Rendimiento
+# Performance
 
-Cómo se mide el rendimiento de Tesoro, qué dio cada medición y qué se
-aplicó para mejorarlo. Nace de la serie SPEC 56:
-[56a](../specs/56a-performance-baseline-database-and-server.md) (línea base,
-base de datos y servidor),
-[56b](../specs/56b-performance-client-bundle-and-dashboard.md) (bundle del
-cliente y dashboard) y
+How Tesoro's performance is measured, what each measurement showed and what
+was applied to improve it. It comes from the SPEC 56 series:
+[56a](../specs/56a-performance-baseline-database-and-server.md) (baseline,
+database and server),
+[56b](../specs/56b-performance-client-bundle-and-dashboard.md) (client
+bundle and dashboard) and
 [56c](../specs/56c-performance-landing-public-pages-and-field-metrics.md)
-(landing y páginas públicas). Sigue en
+(landing and public pages). It continues in
 [SPEC 57](../specs/57-performance-dashboard-render-and-hydration.md)
-(render e hidratación del dashboard).
+(dashboard render and hydration).
 
-La arquitectura está en [`architecture.md`](architecture.md). Los comandos,
-en [`CLAUDE.md`](../CLAUDE.md).
+The architecture is in [`architecture.md`](architecture.md). Commands, in
+[`CLAUDE.md`](../CLAUDE.md).
 
-## Método
+Figures use English number formatting (`3.4 s`, `1,217 ms`).
 
-### Entorno
+## Method
 
-- **App:** Vercel contra la Supabase remota (producción). En local no
-  existe la latencia de red entre la función y la base de datos, que es
-  justo la que se quiere bajar. "Antes" se mide en el dominio de
-  producción, que sirve `master` en la misma región. Los Preview tienen
-  Vercel Authentication, así que "Después" se mide en el Preview de la rama
-  con el secreto de _Protection Bypass for Automation_
-  (`VERCEL_AUTOMATION_BYPASS_SECRET` en `.env.local`).
-- **Cuenta de pruebas:** una cuenta con un email ficticio, creada solo para
-  medir con el registro normal (`signUp` con la clave publicable, sin
-  `service_role`). Sus credenciales viven en `.env.local` (`PERF_EMAIL`,
-  `PERF_PASSWORD`, `PERF_USER_ID`, `PERF_WORKSPACE_ID`), nunca en el repo.
-- **Datos:** `node scripts/generate-perf-csv.mjs` genera
-  `tmp/perf-movimientos.csv` (git-ignorado): 1.956 movimientos en 12
-  meses, con categorías, métodos y montos genéricos y semilla fija. Se
-  cargan en el espacio Personal de la cuenta de pruebas con la RPC del
-  asistente de Importar (`import_transactions`), con la sesión de esa
-  cuenta.
+### Environment
 
-### Qué se mide
+- **App:** Vercel against the remote Supabase (production). Locally there's
+  no network latency between the function and the database, which is
+  exactly what we want to lower. "Before" is measured on the production
+  domain, which serves `master` in the same region. Previews have Vercel
+  Authentication, so "After" is measured on the branch's Preview with the
+  _Protection Bypass for Automation_ secret
+  (`VERCEL_AUTOMATION_BYPASS_SECRET` in `.env.local`).
+- **Test account:** an account with a fictitious email, created only to
+  measure through the normal sign-up (`signUp` with the publishable key,
+  without `service_role`). Its credentials live in `.env.local`
+  (`PERF_EMAIL`, `PERF_PASSWORD`, `PERF_USER_ID`, `PERF_WORKSPACE_ID`),
+  never in the repo.
+- **Data:** `node scripts/generate-perf-csv.mjs` generates
+  `tmp/perf-movimientos.csv` (git-ignored): 1,956 movements over 12 months,
+  with generic categories, methods and amounts and a fixed seed. They're
+  loaded into the test account's Personal workspace with the Import wizard's
+  RPC (`import_transactions`), with that account's session.
 
-| Medida              | Herramienta                                                               | Rutas                                                                                         |
-| ------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Lighthouse móvil    | CLI 12.8.2, sesión iniciada: mediana de 3 corridas (ver abajo)            | `/`, `/dashboard/personal`, `/dashboard/personal/transactions`, `/dashboard/personal/reports` |
-| Duración de función | Script de Playwright con sesión iniciada: mediana de 5 cargas (ver abajo) | Las mismas tres del dashboard                                                                 |
-| JS por ruta         | Salida de `next build`                                                    | Todas                                                                                         |
-| Planes de consulta  | `EXPLAIN (ANALYZE, BUFFERS)` con RLS activo (ver abajo)                   | Las consultas más pesadas                                                                     |
-| Exportar            | Tiempo de respuesta de `/api/export/[workspaceId]`, mes actual            | PDF y XLSX                                                                                    |
+### What is measured
 
-La primera carga de cada ruta se descarta porque incluye el arranque en
-frío de la función. Las dos fotos ("Antes" y "Después") usan la misma cuenta
-y los mismos datos.
+| Measure           | Tool                                                        | Routes                                                                                        |
+| ----------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Mobile Lighthouse | CLI 12.8.2, signed in: median of 3 runs (see below)         | `/`, `/dashboard/personal`, `/dashboard/personal/transactions`, `/dashboard/personal/reports` |
+| Function duration | Playwright script, signed in: median of 5 loads (see below) | The same three dashboard routes                                                               |
+| JS per route      | `next build` output                                         | All                                                                                           |
+| Query plans       | `EXPLAIN (ANALYZE, BUFFERS)` with RLS on (see below)        | The heaviest queries                                                                          |
+| Export            | Response time of `/api/export/[workspaceId]`, current month | PDF and XLSX                                                                                  |
+
+The first load of each route is discarded because it includes the
+function's cold start. Both snapshots ("Before" and "After") use the same
+account and the same data.
 
 ### Lighthouse
 
-Lighthouse 12.8.2 por CLI (perfil móvil por defecto, `--only-categories=performance`)
-con el Chromium de Playwright en modo headless. Un script de Playwright
-inicia sesión con la cuenta de pruebas y pasa su cookie de sesión con
-`--extra-headers`. Tres corridas por ruta; cada métrica es la mediana. TTFB
-es la auditoría `server-response-time`.
+Lighthouse 12.8.2 via CLI (default mobile profile,
+`--only-categories=performance`) with Playwright's Chromium in headless
+mode. A Playwright script signs in with the test account and passes its
+session cookie with `--extra-headers`. Three runs per route; each metric is
+the median. TTFB is the `server-response-time` audit.
 
-### Duración de función
+### Function duration
 
-El plan Hobby de Vercel guarda los runtime logs una hora y sin la duración
-de cada invocación, así que la duración se mide desde el navegador. Un
-script local de Playwright (fuera del repo) inicia sesión con la cuenta de
-pruebas, carga cada ruta 6 veces y saca la mediana de las últimas 5 con la
-Navigation Timing API:
+Vercel's Hobby plan keeps runtime logs for one hour and without each
+invocation's duration, so duration is measured from the browser. A local
+Playwright script (outside the repo) signs in with the test account, loads
+each route 6 times and takes the median of the last 5 with the Navigation
+Timing API:
 
-- **TTFB** (`responseStart − requestStart`): con Partial Prerendering es el
-  shell estático, que sale casi sin pasar por la base de datos.
-- **Documento** (`responseEnd − requestStart`): el HTML completo, incluido el
-  contenido dinámico que la función manda en streaming. Es la medida que se
-  usa como "duración de función".
+- **TTFB** (`responseStart − requestStart`): with Partial Prerendering it's
+  the static shell, which comes out almost without touching the database.
+- **Document** (`responseEnd − requestStart`): the full HTML, including the
+  dynamic content the function streams. It's the measure used as "function
+  duration".
 
-El export se mide igual: tiempo total de la descarga
-(`/api/export/[workspaceId]?format=pdf|xlsx`, mes actual), mediana de 5.
+Export is measured the same way: the download's total time
+(`/api/export/[workspaceId]?format=pdf|xlsx`, current month), median of 5.
 
-### EXPLAIN con RLS en la base remota
+### EXPLAIN with RLS on the remote database
 
-Desde el SQL Editor de Supabase (o su MCP), siempre dentro de una
-transacción que se deshace, para que la consulta pase por las políticas
-como lo haría la app:
+From Supabase's SQL Editor (or its MCP), always inside a transaction that's
+rolled back, so the query goes through the policies the way the app's
+would:
 
 ```sql
 begin;
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"<id de la cuenta de pruebas>","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"<test account id>","role":"authenticated"}';
 explain (analyze, buffers)
 select ...;
 rollback;
 ```
 
-Los planes se copian aquí sin ids reales.
+The plans are copied here without real ids.
 
-### Regiones
+### Regions
 
-| Servicio             | Región                               |
-| -------------------- | ------------------------------------ |
-| Funciones de Vercel  | `iad1` (Washington D. C., us-east-1) |
-| Proyecto de Supabase | `us-east-2` (Ohio)                   |
+| Service          | Region                              |
+| ---------------- | ----------------------------------- |
+| Vercel functions | `iad1` (Washington D.C., us-east-1) |
+| Supabase project | `us-east-2` (Ohio)                  |
 
-No coinciden: cada consulta cruza de us-east-1 a us-east-2. **Propuesta:**
-mover las funciones a `cle1` (Cleveland, la región de Vercel junto a
-us-east-2) desde _Project Settings → Functions → Function Region_. El cambio
-lo confirma el dueño del proyecto; si se aplica, se mide antes y después
-por separado para no mezclar su efecto con el de SPEC 56a.
+They don't match: every query crosses from us-east-1 to us-east-2.
+**Proposal:** move the functions to `cle1` (Cleveland, Vercel's region next
+to us-east-2) from _Project Settings → Functions → Function Region_. The
+project owner confirms the change; if it's applied, it's measured before and
+after separately so its effect isn't mixed with SPEC 56a's.
 
-## Línea base ("Antes")
+## Baseline ("Before")
 
-Medido el 2026-11-26 sobre `master` (v0.3.1), en producción (`iad1`).
+Measured on 2026-11-26 on `master` (v0.3.1), in production (`iad1`).
 
-### Lighthouse móvil
+### Mobile Lighthouse
 
-| Ruta                               | Performance | LCP   | TBT      | CLS   | TTFB  |
+| Route                              | Performance | LCP   | TBT      | CLS   | TTFB  |
 | ---------------------------------- | ----------- | ----- | -------- | ----- | ----- |
-| `/`                                | 67          | 3,4 s | 1.217 ms | 0,000 | 87 ms |
-| `/dashboard/personal`              | 53          | 4,8 s | 1.683 ms | 0,000 | 91 ms |
-| `/dashboard/personal/transactions` | 63          | 4,2 s | 915 ms   | 0,000 | 89 ms |
-| `/dashboard/personal/reports`      | 52          | 4,8 s | 1.871 ms | 0,000 | 89 ms |
+| `/`                                | 67          | 3.4 s | 1,217 ms | 0.000 | 87 ms |
+| `/dashboard/personal`              | 53          | 4.8 s | 1,683 ms | 0.000 | 91 ms |
+| `/dashboard/personal/transactions` | 63          | 4.2 s | 915 ms   | 0.000 | 89 ms |
+| `/dashboard/personal/reports`      | 52          | 4.8 s | 1,871 ms | 0.000 | 89 ms |
 
-El TTFB es parejo (~90 ms) porque con Partial Prerendering el shell
-estático sale de la caché de Vercel; el tiempo de servidor que importa está
-en la columna "Documento" de abajo. El TBT alto es del JS del cliente
-(56b).
+TTFB is even (~90 ms) because with Partial Prerendering the static shell
+comes out of Vercel's cache; the server time that matters is in the
+"Document" column below. The high TBT comes from the client JS (56b).
 
-### Duración de función (mediana de 5)
+### Function duration (median of 5)
 
-| Ruta                               | TTFB  | Documento |
-| ---------------------------------- | ----- | --------- |
-| `/`                                | 89 ms | 266 ms    |
-| `/dashboard/personal`              | 89 ms | 739 ms    |
-| `/dashboard/personal/transactions` | 88 ms | 514 ms    |
-| `/dashboard/personal/reports`      | 88 ms | 486 ms    |
+| Route                              | TTFB  | Document |
+| ---------------------------------- | ----- | -------- |
+| `/`                                | 89 ms | 266 ms   |
+| `/dashboard/personal`              | 89 ms | 739 ms   |
+| `/dashboard/personal/transactions` | 88 ms | 514 ms   |
+| `/dashboard/personal/reports`      | 88 ms | 486 ms   |
 
-### JS por ruta (`next build`)
+### JS per route (`next build`)
 
-Next 16 ya no imprime el tamaño por ruta en `next build`. Se mide el JS
-inicial: la suma de los chunks `/_next/static/**.js` que referencia el HTML
-prerenderado de cada ruta (`.next/server/app/<ruta>.html`), en bruto y
-comprimido con gzip.
+Next 16 no longer prints the size per route in `next build`. The initial JS
+is measured: the sum of the `/_next/static/**.js` chunks referenced by each
+route's prerendered HTML (`.next/server/app/<route>.html`), raw and
+gzip-compressed.
 
-| Ruta                               | Chunks | JS       | gzip   |
+| Route                              | Chunks | JS       | gzip   |
 | ---------------------------------- | ------ | -------- | ------ |
 | `/`                                | 18     | 960 kB   | 311 kB |
 | `/sign-in`                         | 14     | 765 kB   | 245 kB |
 | `/mcp`                             | 17     | 829 kB   | 267 kB |
-| `/dashboard/personal`              | 32     | 2.003 kB | 635 kB |
-| `/dashboard/personal/transactions` | 30     | 1.658 kB | 533 kB |
-| `/dashboard/personal/reports`      | 31     | 1.986 kB | 629 kB |
-| `/dashboard/personal/budgets`      | 30     | 1.621 kB | 522 kB |
-| `/dashboard/personal/debts`        | 32     | 1.705 kB | 550 kB |
-| `/dashboard/personal/accounts`     | 30     | 1.626 kB | 524 kB |
-| `/dashboard/business`              | 29     | 1.572 kB | 506 kB |
+| `/dashboard/personal`              | 32     | 2,003 kB | 635 kB |
+| `/dashboard/personal/transactions` | 30     | 1,658 kB | 533 kB |
+| `/dashboard/personal/reports`      | 31     | 1,986 kB | 629 kB |
+| `/dashboard/personal/budgets`      | 30     | 1,621 kB | 522 kB |
+| `/dashboard/personal/debts`        | 32     | 1,705 kB | 550 kB |
+| `/dashboard/personal/accounts`     | 30     | 1,626 kB | 524 kB |
+| `/dashboard/business`              | 29     | 1,572 kB | 506 kB |
 
-### Planes de consulta
+### Query plans
 
-Con RLS activo, como la cuenta de pruebas (1.956 movimientos).
+With RLS on, as the test account (1,956 movements).
 
-**Lista de movimientos** (`getTransactions`: vista `ledger_entries`, página
-de 50, más el `count: "exact"`). Cada rama de la vista filtra con
-`is_workspace_owner(workspace_id)` **por fila**:
+**Movements list** (`getTransactions`: the `ledger_entries` view, a page of
+50, plus `count: "exact"`). Each branch of the view filters with
+`is_workspace_owner(workspace_id)` **per row**:
 
 ```text
 Limit (actual time=2.061..2.309 rows=50)
   ->  Incremental Sort
         ->  Merge Append
               ->  Index Scan using transactions_workspace_date on transactions t
-                    Index Cond: (workspace_id = '<espacio>')
+                    Index Cond: (workspace_id = '<workspace>')
                     Filter: is_workspace_owner(workspace_id)
               ->  Index Scan using transfers_workspace_date on transfers tr
                     Filter: is_workspace_owner(workspace_id)
               ->  Seq Scan on account_adjustments a
-                    Filter: ((workspace_id = '<espacio>') AND is_workspace_owner(workspace_id))
+                    Filter: ((workspace_id = '<workspace>') AND is_workspace_owner(workspace_id))
               ->  Index Scan using debt_entries_account on debt_entries e
-                    Filter: ((workspace_id = '<espacio>') AND is_workspace_owner(workspace_id))
+                    Filter: ((workspace_id = '<workspace>') AND is_workspace_owner(workspace_id))
                     ->  Index Scan using debts_id_workspace_id_key on debts d
                           Filter: is_workspace_owner(workspace_id)
               ->  Seq Scan on goal_contributions c
@@ -182,7 +183,7 @@ Limit (actual time=2.061..2.309 rows=50)
 Execution Time: 2.552 ms
 ```
 
-**Total de la lista** (`count(*)` de `ledger_entries` del espacio):
+**List total** (`count(*)` of the workspace's `ledger_entries`):
 
 ```text
 Aggregate (actual time=39.666..39.668 rows=1)
@@ -195,36 +196,36 @@ Aggregate (actual time=39.666..39.668 rows=1)
 Execution Time: 39.967 ms
 ```
 
-**Movimientos de 12 meses** (reportes: `type, amount, occurred_on,
-category_id` del espacio en el rango):
+**12 months of movements** (reports: the workspace's `type, amount,
+occurred_on, category_id` in the range):
 
 ```text
 Index Scan using transactions_workspace_date on transactions
   (actual time=0.260..37.331 rows=1956)
-  Index Cond: ((workspace_id = '<espacio>') AND (occurred_on >= ...) AND (occurred_on <= ...))
+  Index Cond: ((workspace_id = '<workspace>') AND (occurred_on >= ...) AND (occurred_on <= ...))
   Filter: is_workspace_owner(workspace_id)
   Buffers: shared hit=4053
 Execution Time: 37.548 ms
 ```
 
-En las dos lecturas grandes, ~2 buffers por fila salen de la subconsulta a
-`workspaces` que hace `is_workspace_owner` en cada fila: unos 38 ms para
-1.956 filas.
+In the two large reads, ~2 buffers per row come from the subquery to
+`workspaces` that `is_workspace_owner` runs on every row: about 38 ms for
+1,956 rows.
 
-### Exportar (mes actual)
+### Export (current month)
 
-| Formato | Tiempo    |
-| ------- | --------- |
-| PDF     | Error 500 |
-| XLSX    | Error 500 |
+| Format | Time      |
+| ------ | --------- |
+| PDF    | Error 500 |
+| XLSX   | Error 500 |
 
-El export está caído en producción antes de 56a, en todos los formatos:
-la ruta carga el módulo del PDF al arrancar y `jsdom` falla con
-`ERR_REQUIRE_ESM` (`html-encoding-sniffer` hace `require()` de
-`@exodus/bytes/encoding-lite.js`, que es ESM). Se corrige aparte; 56a no
-puede comparar tiempos de export hasta entonces.
+Export is down in production before 56a, in every format: the route loads
+the PDF module at startup and `jsdom` fails with `ERR_REQUIRE_ESM`
+(`html-encoding-sniffer` does a `require()` of
+`@exodus/bytes/encoding-lite.js`, which is ESM). It's fixed separately; 56a
+can't compare export times until then.
 
-### Advisors de Supabase
+### Supabase advisors
 
 **Performance:**
 
@@ -233,868 +234,868 @@ puede comparar tiempos de export hasta entonces.
   `goal_contributions` (2), `mcp_operations`,
   `receivable_installment_history`, `recurring_expenses` (2),
   `recurring_income_allocations`, `recurring_incomes` (2), `transactions`
-  y `transfers` (2).
+  and `transfers` (2).
 - `unused_index` (3): `goal_contributions_account`,
-  `recurring_expenses_account_id_idx` y `debts_account_id_idx`. Son
-  índices simples sobre `account_id`; las llaves foráneas compuestas
-  `(account_id, workspace_id)` siguen sin índice que las cubra.
-- Sin `auth_rls_initplan`.
+  `recurring_expenses_account_id_idx` and `debts_account_id_idx`. They're
+  simple indexes on `account_id`; the composite foreign keys
+  `(account_id, workspace_id)` still have no index covering them.
+- No `auth_rls_initplan`.
 
 **Security:**
 
-- `rls_enabled_no_policy` (1): `mcp_rate_limits`, a propósito: sin grants
-  para `anon` ni `authenticated`, solo la toca `mcp_hit_rate_limit`.
-- `authenticated_security_definer_function_executable` (11): las RPC de
-  importar, deshacer importación, pedir y cancelar borrado (cuenta y
-  empresa), `has_password` y `mcp_hit_rate_limit`. Son RPC del producto que
-  ya existían; quedan como línea base (56a no agrega ninguna así).
-- `auth_leaked_password_protection` (1): protección de contraseñas
-  filtradas apagada.
+- `rls_enabled_no_policy` (1): `mcp_rate_limits`, on purpose: no grants for
+  `anon` or `authenticated`, only `mcp_hit_rate_limit` touches it.
+- `authenticated_security_definer_function_executable` (11): the import,
+  undo import, request and cancel deletion (account and business) RPCs,
+  `has_password` and `mcp_hit_rate_limit`. They're product RPCs that already
+  existed; they stay as the baseline (56a doesn't add any like that).
+- `auth_leaked_password_protection` (1): leaked password protection off.
 
-## Después
+## After
 
-Medido el 2026-11-26 en el Preview de la rama `spec-56a` (`iad1`), con las
-tres migraciones ya en producción. Al Preview se entra con un enlace
-compartido de Vercel (`_vercel_share`, 23 h) en vez del secreto de bypass.
+Measured on 2026-11-26 on the `spec-56a` branch's Preview (`iad1`), with the
+three migrations already in production. The Preview is accessed with a
+Vercel share link (`_vercel_share`, 23 h) instead of the bypass secret.
 
-### Duración de función
+### Function duration
 
-La primera corrida en el Preview (6 cargas) salió con mucha variación entre
-rutas, así que se repitió con 11 cargas por ruta (mediana de las últimas
-10), dos veces, alternando con producción. Como control se midió también
-producción en ese momento: código de `master` sobre la base ya migrada,
-lo que aísla el efecto del código de la rama.
+The first run on the Preview (6 loads) came out with a lot of variation
+between routes, so it was repeated with 11 loads per route (median of the
+last 10), twice, alternating with production. As a control, production was
+also measured at that time: `master`'s code on the already migrated
+database, which isolates the effect of the branch's code.
 
-| Ruta                               | Antes (master) | Control (master + base nueva) | Después (rama) | Diferencia |
-| ---------------------------------- | -------------- | ----------------------------- | -------------- | ---------- |
-| `/`                                | 266 ms         | 255 ms                        | 210 ms         | −21 %      |
-| `/dashboard/personal`              | 739 ms         | 573 ms                        | 517 ms         | −30 %      |
-| `/dashboard/personal/transactions` | 514 ms         | 522 ms                        | 456 ms         | −11 %      |
-| `/dashboard/personal/reports`      | 486 ms         | 471 ms                        | 425 ms         | −13 %      |
+| Route                              | Before (master) | Control (master + new DB) | After (branch) | Difference |
+| ---------------------------------- | --------------- | ------------------------- | -------------- | ---------- |
+| `/`                                | 266 ms          | 255 ms                    | 210 ms         | −21 %      |
+| `/dashboard/personal`              | 739 ms          | 573 ms                    | 517 ms         | −30 %      |
+| `/dashboard/personal/transactions` | 514 ms          | 522 ms                    | 456 ms         | −11 %      |
+| `/dashboard/personal/reports`      | 486 ms          | 471 ms                    | 425 ms         | −13 %      |
 
-"Documento" (HTML completo con el streaming). Control y Después son el
-promedio de las dos corridas de 11 cargas. La primera corrida del Preview
-(6 cargas) dio 261, 661, 591 y 473 ms: la variación entre corridas es de
-±60 ms, del orden de la mejora en `/transactions`.
+"Document" (full HTML with streaming). Control and After are the average of
+the two 11-load runs. The Preview's first run (6 loads) gave 261, 661, 591
+and 473 ms: the variation between runs is ±60 ms, on the order of the
+improvement on `/transactions`.
 
-El TTFB (shell de Partial Prerendering) no cambia: 87–94 ms en todas las
-rutas, antes y después.
+TTFB (the Partial Prerendering shell) doesn't change: 87–94 ms on every
+route, before and after.
 
-### Lighthouse móvil
+### Mobile Lighthouse
 
-| Ruta                               | Performance | LCP   | TBT      | CLS   | TTFB  |
+| Route                              | Performance | LCP   | TBT      | CLS   | TTFB  |
 | ---------------------------------- | ----------- | ----- | -------- | ----- | ----- |
-| `/`                                | 66 (67)     | 3,4 s | 1.601 ms | 0,000 | 89 ms |
-| `/dashboard/personal`              | 50 (53)     | 5,3 s | 1.774 ms | 0,000 | 89 ms |
-| `/dashboard/personal/transactions` | 56 (63)     | 4,6 s | 1.390 ms | 0,000 | 87 ms |
-| `/dashboard/personal/reports`      | 50 (52)     | 5,1 s | 1.414 ms | 0,002 | 87 ms |
+| `/`                                | 66 (67)     | 3.4 s | 1,601 ms | 0.000 | 89 ms |
+| `/dashboard/personal`              | 50 (53)     | 5.3 s | 1,774 ms | 0.000 | 89 ms |
+| `/dashboard/personal/transactions` | 56 (63)     | 4.6 s | 1,390 ms | 0.000 | 87 ms |
+| `/dashboard/personal/reports`      | 50 (52)     | 5.1 s | 1,414 ms | 0.002 | 87 ms |
 
-Entre paréntesis, el Performance de "Antes". 56a no toca el cliente: el
-puntaje lo dominan el TBT y el LCP del JS (56b), que en el perfil móvil
-simulado de Lighthouse varían varios cientos de ms entre corridas. El TTFB
-no cambia.
+In parentheses, the "Before" Performance. 56a doesn't touch the client: the
+score is dominated by the JS's TBT and LCP (56b), which in Lighthouse's
+simulated mobile profile vary by several hundred ms between runs. TTFB
+doesn't change.
 
-### JS por ruta
+### JS per route
 
-Idéntico a "Antes" en las 10 rutas medidas (mismo número de chunks y mismos
-kB): 56a no cambia el código del cliente. `pnpm build` de la rama termina sin
-errores.
+Identical to "Before" on the 10 measured routes (same number of chunks and
+same kB): 56a doesn't change the client code. The branch's `pnpm build`
+finishes without errors.
 
-### Planes de consulta
+### Query plans
 
-Mismas consultas y misma cuenta que en "Antes". En las tres, el conjunto de
-espacios es un `InitPlan` que entra en la condición del índice:
+Same queries and same account as in "Before". In all three, the set of
+workspaces is an `InitPlan` that goes into the index condition:
 
 ```text
 Index Scan using transactions_workspace_date on transactions t
-  Index Cond: ((workspace_id = '<espacio>') AND (workspace_id = ANY ((InitPlan 1).col1)))
+  Index Cond: ((workspace_id = '<workspace>') AND (workspace_id = ANY ((InitPlan 1).col1)))
 InitPlan 1
   ->  ProjectSet (rows=1)
 ```
 
-| Consulta                                   | Antes                    | Después               |
-| ------------------------------------------ | ------------------------ | --------------------- |
-| Total de la lista (`count`)                | 39,97 ms · 4.107 buffers | 5,60 ms · 210 buffers |
-| Movimientos de 12 meses (reportes)         | 37,55 ms · 4.053 buffers | 1,85 ms · 347 buffers |
-| Página de 50 de la lista (EXPLAIN en frío) | 2,55 ms · 314 buffers    | 6,78 ms · 224 buffers |
-| Página de 50 de la lista (20 corridas)     | —                        | mediana 0,65 ms       |
+| Query                            | Before                   | After                 |
+| -------------------------------- | ------------------------ | --------------------- |
+| List total (`count`)             | 39.97 ms · 4,107 buffers | 5.60 ms · 210 buffers |
+| 12 months of movements (reports) | 37.55 ms · 4,053 buffers | 1.85 ms · 347 buffers |
+| List page of 50 (cold EXPLAIN)   | 2.55 ms · 314 buffers    | 6.78 ms · 224 buffers |
+| List page of 50 (20 runs)        | —                        | median 0.65 ms        |
 
-Los buffers son la medida estable: el tiempo de un EXPLAIN suelto en la base
-compartida varía mucho (una corrida dio 51 ms, 128 ms de ellos planeando).
-La página de 50 lee pocas filas, así que gana poco; el ahorro está en las
-lecturas que recorren todo el espacio (totales, reportes, score), que dejan
-de hacer una subconsulta a `workspaces` por fila.
+Buffers are the stable measure: a single EXPLAIN's time on the shared
+database varies a lot (one run gave 51 ms, 128 ms of it planning). The page
+of 50 reads few rows, so it gains little; the savings are in the reads that
+go through the whole workspace (totals, reports, score), which stop doing a
+subquery to `workspaces` per row.
 
-### Exportar
+### Export
 
-Sigue respondiendo 500 en el Preview y en producción (`jsdom`,
-`ERR_REQUIRE_ESM`, ver "Antes"): no hay tiempos que comparar.
+It still answers 500 on the Preview and in production (`jsdom`,
+`ERR_REQUIRE_ESM`, see "Before"): there are no times to compare.
 
-### Advisors de Supabase
+### Supabase advisors
 
-- **Performance:** sin `unindexed_foreign_keys` (antes 18) ni
-  `auth_rls_initplan`. Quedan 19 `unused_index`: los índices nuevos, todavía
-  sin estadísticas de uso.
-- **Security:** los mismos tres avisos de la línea base, sin avisos nuevos.
+- **Performance:** no `unindexed_foreign_keys` (18 before) or
+  `auth_rls_initplan`. 19 `unused_index` remain: the new indexes, still
+  without usage statistics.
+- **Security:** the same three warnings as the baseline, no new ones.
 
-## Lo aplicado
+## What was applied
 
-- **Sesión:** `getSessionUser` (`src/features/account/session.ts`) es la
-  única lectura de sesión del camino de lectura del dashboard; el proxy usa
-  `getClaims()` (JWKS) en vez de `getUser()`.
-- **RLS:** funciones de conjunto `owned_workspace_ids()` y
-  `writable_workspace_ids()`, y 67 políticas reescritas a
-  `workspace_id = any (array(select …))`. El acceso lo fija
+- **Session:** `getSessionUser` (`src/features/account/session.ts`) is the
+  only session read on the dashboard's read path; the proxy uses
+  `getClaims()` (JWKS) instead of `getUser()`.
+- **RLS:** the `owned_workspace_ids()` and `writable_workspace_ids()` set
+  functions, and 67 policies rewritten to
+  `workspace_id = any (array(select …))`. Access is pinned by
   `supabase/tests/rls_workspace_access.test.sql`.
-- **Índices:** `workspaces (owner_id, type)` y los 18 de llaves foráneas.
-- **Consultas:** columnas explícitas en las lecturas; movimientos de deudas
-  y aportes de metas en una sola consulta; pagos próximos, recomendaciones y
-  la tarjeta de Salud financiera piden en paralelo lo que no depende entre
-  sí.
+- **Indexes:** `workspaces (owner_id, type)` and the 18 foreign key ones.
+- **Queries:** explicit columns in reads; debt entries and goal
+  contributions in a single query; upcoming payments, recommendations and
+  the financial health card fetch in parallel whatever doesn't depend on
+  each other.
 
-Queda para 56b: el JS del cliente, que domina el TBT y el LCP del dashboard.
-Queda abierto: el score de Empresa llama a `category_totals` una vez por mes
-(~18 llamadas); es candidato a una RPC si la medición de Empresa lo pide.
+Left for 56b: the client JS, which dominates the dashboard's TBT and LCP.
+Left open: the Empresa score calls `category_totals` once per month (~18
+calls); it's a candidate for an RPC if the Empresa measurement calls for it.
 
-## Cliente (SPEC 56b)
+## Client (SPEC 56b)
 
-### Método
+### Method
 
-Además de las medidas de arriba (JS por ruta con el mismo método y
-Lighthouse móvil):
+In addition to the measures above (JS per route with the same method and
+mobile Lighthouse):
 
-- **Bundle Analyzer de Turbopack.** `pnpm next analyze --output --snapshot <nombre>`
-  y luego `pnpm next analyze export --snapshot <nombre> --route <ruta>`
-  (JSON Lines). Se suman los módulos de los chunks JS del cliente que no
-  son `async` (grupos `bootstrap` y `render_dependent`), agrupados por
-  paquete de `node_modules` (o por archivo si es código propio). El CSS no
-  cuenta. `next` incluye `react` y `react-dom`, que Next trae compilados. En
-  Git Bash, `MSYS_NO_PATHCONV=1` evita que `--route /dashboard/...` se
-  convierta en una ruta de Windows.
-- **React DevTools Profiler.** Build de producción con perfilado
-  (`pnpm next build --profile` + `pnpm start`), sesión de la cuenta de
-  pruebas. Tres interacciones: escribir "mercado" en el buscador de
-  Movimientos, cambiar de mes en Reportes y abrir el diálogo de movimiento
-  desde el header. Se anota el commit más largo y cuántos componentes
-  renderiza.
-- **Clic a skeleton.** Performance panel de Chrome, desde el aside de
-  Personal hacia otra ruta: tiempo desde el evento `click` hasta el primer
-  frame que pinta el `loading.tsx`. Cinco clics, mediana.
+- **Turbopack's Bundle Analyzer.**
+  `pnpm next analyze --output --snapshot <name>` and then
+  `pnpm next analyze export --snapshot <name> --route <route>` (JSON
+  Lines). The modules of the client JS chunks that aren't `async`
+  (`bootstrap` and `render_dependent` groups) are added up, grouped by
+  `node_modules` package (or by file if it's our own code). CSS doesn't
+  count. `next` includes `react` and `react-dom`, which Next ships compiled.
+  In Git Bash, `MSYS_NO_PATHCONV=1` keeps `--route /dashboard/...` from
+  being turned into a Windows path.
+- **React DevTools Profiler.** A production build with profiling
+  (`pnpm next build --profile` + `pnpm start`), signed in with the test
+  account. Three interactions: typing "mercado" in the Movements search box,
+  changing month in Reports and opening the movement dialog from the header.
+  The longest commit and how many components it renders are noted.
+- **Click to skeleton.** Chrome's Performance panel, from the Personal aside
+  to another route: time from the `click` event to the first frame that
+  paints the `loading.tsx`. Five clicks, median.
 
-### Antes
+### Before
 
-Medido el 2026-11-26 sobre `master` (con SPEC 56a fusionado).
+Measured on 2026-11-26 on `master` (with SPEC 56a merged).
 
-**JS por ruta.** El de "Después" de 56a: `/dashboard/personal` 2.003 kB
-(635 kB gzip), `/dashboard/personal/transactions` 1.658 kB (533 kB) y
-`/dashboard/personal/reports` 1.986 kB (629 kB). La meta de 56b es bajar
-el de `/dashboard/personal` al menos un 20 %: 1.602 kB o menos.
+**JS per route.** 56a's "After": `/dashboard/personal` 2,003 kB (635 kB
+gzip), `/dashboard/personal/transactions` 1,658 kB (533 kB) and
+`/dashboard/personal/reports` 1,986 kB (629 kB). 56b's goal is to lower
+`/dashboard/personal` by at least 20 %: 1,602 kB or less.
 
-**Analyzer: los 10 paquetes más pesados del JS inicial**
+**Analyzer: the 10 heaviest packages in the initial JS**
 
-`/dashboard/personal` (32 chunks, 1.895 kB, 803 kB comprimido):
+`/dashboard/personal` (32 chunks, 1,895 kB, 803 kB compressed):
 
-| Paquete            | Tamaño   | Comprimido |
+| Package            | Size     | Compressed |
 | ------------------ | -------- | ---------- |
-| `next`             | 444,8 kB | 167,8 kB   |
-| `@base-ui/react`   | 274,0 kB | 135,0 kB   |
-| `recharts`         | 273,3 kB | 123,2 kB   |
-| `zod`              | 105,8 kB | 33,7 kB    |
-| `@dnd-kit/dom`     | 70,6 kB  | 25,2 kB    |
-| `react-day-picker` | 42,7 kB  | 19,4 kB    |
-| `sonner`           | 34,3 kB  | 9,2 kB     |
-| `lucide-react`     | 29,3 kB  | 18,4 kB    |
-| `date-fns`         | 28,4 kB  | 12,6 kB    |
-| `tailwind-merge`   | 26,7 kB  | 8,2 kB     |
+| `next`             | 444.8 kB | 167.8 kB   |
+| `@base-ui/react`   | 274.0 kB | 135.0 kB   |
+| `recharts`         | 273.3 kB | 123.2 kB   |
+| `zod`              | 105.8 kB | 33.7 kB    |
+| `@dnd-kit/dom`     | 70.6 kB  | 25.2 kB    |
+| `react-day-picker` | 42.7 kB  | 19.4 kB    |
+| `sonner`           | 34.3 kB  | 9.2 kB     |
+| `lucide-react`     | 29.3 kB  | 18.4 kB    |
+| `date-fns`         | 28.4 kB  | 12.6 kB    |
+| `tailwind-merge`   | 26.7 kB  | 8.2 kB     |
 
-`/dashboard/personal/transactions` (30 chunks, 1.549 kB, 646 kB
-comprimido): los mismos sin `recharts`. `@base-ui/react` sube a 282,9 kB
-y entra `@dnd-kit/abstract` (19,8 kB) en el décimo puesto.
+`/dashboard/personal/transactions` (30 chunks, 1,549 kB, 646 kB
+compressed): the same without `recharts`. `@base-ui/react` rises to
+282.9 kB and `@dnd-kit/abstract` (19.8 kB) enters in tenth place.
 
-`/dashboard/personal/reports` (32 chunks, 1.904 kB, 807 kB comprimido):
-igual que `/dashboard/personal` (`recharts` 273,5 kB).
+`/dashboard/personal/reports` (32 chunks, 1,904 kB, 807 kB compressed): the
+same as `/dashboard/personal` (`recharts` 273.5 kB).
 
-Los cuatro paquetes que 56b quiere sacar del chunk inicial están en las
-tres rutas, también en las que no los usan al entrar:
+The four packages 56b wants out of the initial chunk are on all three
+routes, including those that don't use them on entry:
 
-| Paquete            | `/personal` | `/transactions` | `/reports` |
+| Package            | `/personal` | `/transactions` | `/reports` |
 | ------------------ | ----------- | --------------- | ---------- |
-| `recharts`         | 273,3 kB    | —               | 273,5 kB   |
-| `@dnd-kit/*`       | 111,2 kB    | 111,2 kB        | 111,2 kB   |
-| `react-day-picker` | 42,7 kB     | 42,7 kB         | 42,7 kB    |
-| `cmdk`             | 11,4 kB     | 11,4 kB         | 11,4 kB    |
+| `recharts`         | 273.3 kB    | —               | 273.5 kB   |
+| `@dnd-kit/*`       | 111.2 kB    | 111.2 kB        | 111.2 kB   |
+| `react-day-picker` | 42.7 kB     | 42.7 kB         | 42.7 kB    |
+| `cmdk`             | 11.4 kB     | 11.4 kB         | 11.4 kB    |
 
 **Profiler**
 
-| Interacción                    | Commit más largo | Componentes |
-| ------------------------------ | ---------------- | ----------- |
-| Buscar en Movimientos          | _por medir_      | _por medir_ |
-| Cambiar de mes en Reportes     | _por medir_      | _por medir_ |
-| Abrir el diálogo de movimiento | _por medir_      | _por medir_ |
+| Interaction              | Longest commit   | Components       |
+| ------------------------ | ---------------- | ---------------- |
+| Search in Movements      | _to be measured_ | _to be measured_ |
+| Change month in Reports  | _to be measured_ | _to be measured_ |
+| Open the movement dialog | _to be measured_ | _to be measured_ |
 
-**Clic a skeleton** (mediana de 5): _por medir_.
+**Click to skeleton** (median of 5): _to be measured_.
 
-### Después
+### After
 
-Build local de la rama `spec-56b` (2026-11-26). JS por ruta y analyzer se
-miden igual que en "Antes"; `master` reconstruido con el mismo script da
-exactamente las cifras de 56a, así que la comparación es directa.
-Lighthouse, Profiler y clic a skeleton se miden en el Preview de la rama.
+Local build of the `spec-56b` branch (2026-11-26). JS per route and the
+analyzer are measured as in "Before"; `master` rebuilt with the same script
+gives exactly 56a's figures, so the comparison is direct. Lighthouse,
+Profiler and click to skeleton are measured on the branch's Preview.
 
-**JS por ruta** (`next build`, chunks del HTML prerenderado)
+**JS per route** (`next build`, chunks of the prerendered HTML)
 
-| Ruta                               | Chunks  | JS               | gzip         | Diferencia |
+| Route                              | Chunks  | JS               | gzip         | Difference |
 | ---------------------------------- | ------- | ---------------- | ------------ | ---------- |
 | `/`                                | 18      | 967 kB (960)     | 315 kB (311) | +1 %       |
 | `/sign-in`                         | 16 (14) | 771 kB (765)     | 249 kB (245) | +1 %       |
 | `/mcp`                             | 17      | 836 kB (829)     | 270 kB (267) | +1 %       |
-| `/dashboard/personal`              | 28 (32) | 1.314 kB (2.003) | 429 kB (635) | −34 %      |
-| `/dashboard/personal/transactions` | 32 (30) | 1.460 kB (1.658) | 485 kB (533) | −12 %      |
-| `/dashboard/personal/reports`      | 26 (31) | 1.253 kB (1.986) | 406 kB (629) | −37 %      |
-| `/dashboard/personal/budgets`      | 29 (30) | 1.355 kB (1.621) | 445 kB (522) | −16 %      |
-| `/dashboard/personal/debts`        | 33 (32) | 1.646 kB (1.705) | 545 kB (550) | −3 %       |
-| `/dashboard/personal/accounts`     | 30      | 1.373 kB (1.626) | 452 kB (524) | −16 %      |
-| `/dashboard/business`              | 23 (29) | 1.081 kB (1.572) | 353 kB (506) | −31 %      |
+| `/dashboard/personal`              | 28 (32) | 1,314 kB (2,003) | 429 kB (635) | −34 %      |
+| `/dashboard/personal/transactions` | 32 (30) | 1,460 kB (1,658) | 485 kB (533) | −12 %      |
+| `/dashboard/personal/reports`      | 26 (31) | 1,253 kB (1,986) | 406 kB (629) | −37 %      |
+| `/dashboard/personal/budgets`      | 29 (30) | 1,355 kB (1,621) | 445 kB (522) | −16 %      |
+| `/dashboard/personal/debts`        | 33 (32) | 1,646 kB (1,705) | 545 kB (550) | −3 %       |
+| `/dashboard/personal/accounts`     | 30      | 1,373 kB (1,626) | 452 kB (524) | −16 %      |
+| `/dashboard/business`              | 23 (29) | 1,081 kB (1,572) | 353 kB (506) | −31 %      |
 
-Entre paréntesis, "Antes". `/dashboard/personal` cumple la meta (1.602 kB
-o menos). Las páginas públicas suben ~1 % por el React Compiler: su
-memoización agrega código a cada componente y ahí no hubo nada que
-diferir. En el dashboard el compilador también suma (en
-`/dashboard/personal/transactions`, ~120 kB antes de diferir nada), pero
-la carga diferida lo compensa de sobra. Deudas casi no baja: su Sheet de
-detalle sigue entrando completo (ver "Pendiente").
+In parentheses, "Before". `/dashboard/personal` meets the goal (1,602 kB or
+less). Public pages go up ~1 % because of the React Compiler: its
+memoization adds code to every component and there was nothing to defer
+there. In the dashboard the compiler adds too (on
+`/dashboard/personal/transactions`, ~120 kB before deferring anything), but
+lazy loading more than makes up for it. Debts barely goes down: its detail
+Sheet still comes in whole (see "Pending").
 
-**Analyzer: los 10 paquetes más pesados del JS inicial**
+**Analyzer: the 10 heaviest packages in the initial JS**
 
-`/dashboard/personal` (28 chunks, 1.210 kB, 501 kB comprimido; antes
-1.895 kB):
+`/dashboard/personal` (28 chunks, 1,210 kB, 501 kB compressed; before
+1,895 kB):
 
-| Paquete          | Tamaño   | Comprimido |
+| Package          | Size     | Compressed |
 | ---------------- | -------- | ---------- |
-| `next`           | 444,8 kB | 168,0 kB   |
-| `@base-ui/react` | 263,1 kB | 128,8 kB   |
-| `zod`            | 106,0 kB | 33,7 kB    |
-| `sonner`         | 34,3 kB  | 9,2 kB     |
-| `lucide-react`   | 27,1 kB  | 17,5 kB    |
-| `tailwind-merge` | 26,7 kB  | 8,2 kB     |
-| `tutorials.ts`   | 15,7 kB  | 4,8 kB     |
-| `@base-ui/utils` | 15,1 kB  | 8,4 kB     |
-| `@floating-ui`   | 10,6 kB  | 4,0 kB     |
-| `help.ts`        | 10,5 kB  | 3,9 kB     |
+| `next`           | 444.8 kB | 168.0 kB   |
+| `@base-ui/react` | 263.1 kB | 128.8 kB   |
+| `zod`            | 106.0 kB | 33.7 kB    |
+| `sonner`         | 34.3 kB  | 9.2 kB     |
+| `lucide-react`   | 27.1 kB  | 17.5 kB    |
+| `tailwind-merge` | 26.7 kB  | 8.2 kB     |
+| `tutorials.ts`   | 15.7 kB  | 4.8 kB     |
+| `@base-ui/utils` | 15.1 kB  | 8.4 kB     |
+| `@floating-ui`   | 10.6 kB  | 4.0 kB     |
+| `help.ts`        | 10.5 kB  | 3.9 kB     |
 
-`/dashboard/personal/transactions` (32 chunks, 1.356 kB, 571 kB
-comprimido; antes 1.549 kB) y `/dashboard/personal/reports` (30 chunks,
-1.283 kB, 535 kB comprimido; antes 1.904 kB): los mismos paquetes, con
-`@base-ui/react` en 273,5 kB y 269,0 kB, y `date-fns` (25,8 kB) en
-Reportes.
+`/dashboard/personal/transactions` (32 chunks, 1,356 kB, 571 kB compressed;
+before 1,549 kB) and `/dashboard/personal/reports` (30 chunks, 1,283 kB,
+535 kB compressed; before 1,904 kB): the same packages, with
+`@base-ui/react` at 273.5 kB and 269.0 kB, and `date-fns` (25.8 kB) in
+Reports.
 
-Los cuatro paquetes diferidos ya no están en el chunk inicial de ninguna
-de las tres rutas:
+The four deferred packages are no longer in the initial chunk of any of the
+three routes:
 
-| Paquete            | `/personal` | `/transactions` | `/reports` |
+| Package            | `/personal` | `/transactions` | `/reports` |
 | ------------------ | ----------- | --------------- | ---------- |
 | `recharts`         | —           | —               | —          |
 | `@dnd-kit/*`       | —           | —               | —          |
 | `react-day-picker` | —           | —               | —          |
 | `cmdk`             | —           | —               | —          |
 
-**Lighthouse móvil** (2026-11-26, mediana de 3)
+**Mobile Lighthouse** (2026-11-26, median of 3)
 
-Preview de la rama (commit `0a9d8a9`, `iad1`, enlace compartido de Vercel)
-y, como control, producción (`master`) en la misma ventana de tiempo,
-corrida a corrida intercaladas. La CPU de la máquina que corre Lighthouse
-estaba más lenta que en 56a (`benchmarkIndex` ~900 en las dos primeras
-rutas y ~1.400 en Reportes, contra ~1.600 en un build local): por eso el
-control importa más que las cifras sueltas.
+The branch's Preview (commit `0a9d8a9`, `iad1`, Vercel share link) and, as
+a control, production (`master`) in the same time window, interleaved run by
+run. The CPU of the machine running Lighthouse was slower than in 56a
+(`benchmarkIndex` ~900 on the first two routes and ~1,400 on Reports,
+against ~1,600 in a local build): that's why the control matters more than
+the standalone figures.
 
-| Ruta                               | Performance | LCP   | TBT      | CLS   | Control (`master`)        |
+| Route                              | Performance | LCP   | TBT      | CLS   | Control (`master`)        |
 | ---------------------------------- | ----------- | ----- | -------- | ----- | ------------------------- |
-| `/dashboard/personal`              | 45          | 4,5 s | 3.535 ms | 0,000 | 43 · 5,0 s · 6.408 ms TBT |
-| `/dashboard/personal/transactions` | 46          | 4,7 s | 3.844 ms | 0,000 | 47 · 4,4 s · 5.909 ms TBT |
-| `/dashboard/personal/reports`      | 49          | 5,1 s | 1.276 ms | 0,002 | 55 · 4,7 s · 1.202 ms TBT |
+| `/dashboard/personal`              | 45          | 4.5 s | 3,535 ms | 0.000 | 43 · 5.0 s · 6,408 ms TBT |
+| `/dashboard/personal/transactions` | 46          | 4.7 s | 3,844 ms | 0.000 | 47 · 4.4 s · 5,909 ms TBT |
+| `/dashboard/personal/reports`      | 49          | 5.1 s | 1,276 ms | 0.002 | 55 · 4.7 s · 1,202 ms TBT |
 
-Con la misma CPU, el TBT baja 45 % en `/dashboard/personal` y 35 % en
-Movimientos; en Reportes queda igual. El Performance no se mueve: lo
-dominan el TBT que queda y el LCP, que es una cifra del Resumen que llega
-en streaming. En el reporte, ~2,7 s del script son de `react-dom`
-(render e hidratación del árbol del dashboard con la CPU 4× simulada), no
-de descargar JS. **No se cumple** la meta de 56b (Performance ≥ 90,
-LCP ≤ 2,5 s, TBT ≤ 200 ms); el CLS sí (≤ 0,002). La cuenta de pruebas
-abre además el diálogo de bienvenida del tutorial al entrar.
+With the same CPU, TBT drops 45 % on `/dashboard/personal` and 35 % on
+Movements; on Reports it stays the same. Performance doesn't move: it's
+dominated by the remaining TBT and the LCP, which is a Summary figure that
+arrives via streaming. In the report, ~2.7 s of script is `react-dom`
+(render and hydration of the dashboard tree with the simulated 4× CPU), not
+JS download. 56b's goal (Performance ≥ 90, LCP ≤ 2.5 s, TBT ≤ 200 ms) is
+**not met**; CLS is (≤ 0.002). The test account also opens the tutorial's
+welcome dialog on entry.
 
 **Profiler**
 
-| Interacción                    | Commit más largo | Componentes |
-| ------------------------------ | ---------------- | ----------- |
-| Buscar en Movimientos          | _por medir_      | _por medir_ |
-| Cambiar de mes en Reportes     | _por medir_      | _por medir_ |
-| Abrir el diálogo de movimiento | _por medir_      | _por medir_ |
+| Interaction              | Longest commit   | Components       |
+| ------------------------ | ---------------- | ---------------- |
+| Search in Movements      | _to be measured_ | _to be measured_ |
+| Change month in Reports  | _to be measured_ | _to be measured_ |
+| Open the movement dialog | _to be measured_ | _to be measured_ |
 
-**Clic a skeleton** (mediana de 5): 66 ms (50, 61, 66, 71 y 115 ms),
-desde el aside de Personal a Movimientos, Reportes, Presupuestos, Metas y
-Deudas, con el prefetch ya hecho. Medido con Playwright sobre el build de
-producción local: del `click` al frame que pinta el `loading.tsx`.
+**Click to skeleton** (median of 5): 66 ms (50, 61, 66, 71 and 115 ms),
+from the Personal aside to Movements, Reports, Budgets, Goals and Debts,
+with the prefetch already done. Measured with Playwright on the local
+production build: from the `click` to the frame that paints the
+`loading.tsx`.
 
-**Funcionales** (mismo build): ⌘K / Ctrl+K abre la paleta en la primera
-pulsación, sin pasar por el botón (~400 ms con la descarga del chunk); el
-asa de Movimientos se habilita en idle y dnd-kit la engancha
+**Functional** (same build): ⌘K / Ctrl+K opens the palette on the first
+press, without going through the button (~400 ms with the chunk download);
+Movements' handle is enabled on idle and dnd-kit hooks it
 (`aria-roledescription="draggable"`).
 
-**Tabla de Movimientos con 2.000 filas.** La tabla pagina de 50 en 50
-(`getTransactions`), así que nunca pinta las 2.000 filas: escribir en el
-buscador solo re-renderiza la barra de filtros y la tabla cambia una vez,
-al llegar la página nueva. No se pagina ni se virtualiza más, salvo que el
-Profiler muestre commits de más de 200 ms.
+**Movements table with 2,000 rows.** The table paginates 50 at a time
+(`getTransactions`), so it never paints the 2,000 rows: typing in the search
+box only re-renders the filter bar and the table changes once, when the new
+page arrives. No further pagination or virtualization, unless the Profiler
+shows commits over 200 ms.
 
-### Lo aplicado
+### What was applied
 
 - **React Compiler** (`reactCompiler: true`, `babel-plugin-react-compiler`
-  1.0.0). Un barrido con el plugin y un logger dio 10 funciones sin
-  compilar; se corrigieron 8 (dependencias de `useMemo`, `useEffectEvent`
-  en vez de `eslint-disable` y dos expresiones que el compilador aún no
-  baja). Quedan 2 con `try/finally` (`use-export-form.ts`,
-  `file-step.tsx`), sin `"use no memo"` porque no rompen reglas.
-- **Carga diferida** con `lazyWithPreload` y precarga en
-  `pointerenter` / `focus`: gráficas (`…-lazy.tsx`), paleta ⌘K,
-  formularios de movimiento, exportar, aporte, pago de deuda y Verificar
-  movimientos, cuerpo de Categorías y calendario de `DatePickerField`.
-- **`@dnd-kit` en idle** en la tabla de Movimientos, enganchado a las
-  filas desde fuera para no remontarlas.
-- **Prefetch:** el aside y la barra móvil ya usaban `<Link>` con el
-  prefetch por defecto, y las 27 rutas del dashboard tienen shell estático
-  (◐) y su `loading.tsx`, sin datos de la URL fuera de `Suspense`. La
-  paleta, que navega con `router.push`, precarga sus destinos al abrir.
-- **Re-renders:** los valores de contexto ya iban memoizados (o los
-  memoiza el compilador) y el texto del buscador vive en la barra de
-  filtros, no en la tabla.
+  1.0.0). A sweep with the plugin and a logger found 10 uncompiled
+  functions; 8 were fixed (`useMemo` dependencies, `useEffectEvent` instead
+  of `eslint-disable` and two expressions the compiler doesn't lower yet).
+  2 remain with `try/finally` (`use-export-form.ts`, `file-step.tsx`),
+  without `"use no memo"` because they don't break rules.
+- **Lazy loading** with `lazyWithPreload` and preload on `pointerenter` /
+  `focus`: charts (`…-lazy.tsx`), the ⌘K palette, movement forms, export,
+  contribution, debt payment and Verificar movimientos, the Categories body
+  and the `DatePickerField` calendar.
+- **`@dnd-kit` on idle** in the Movements table, hooked to the rows from
+  outside so they don't remount.
+- **Prefetch:** the aside and the mobile bar already used `<Link>` with the
+  default prefetch, and the dashboard's 27 routes have a static shell (◐)
+  and their `loading.tsx`, without URL data outside `Suspense`. The
+  palette, which navigates with `router.push`, preloads its destinations on
+  open.
+- **Re-renders:** context values were already memoized (or the compiler
+  memoizes them) and the search box's text lives in the filter bar, not in
+  the table.
 
-### Pendiente
+### Pending
 
-Todo lo de esta sección pasa a
+Everything in this section moves to
 [SPEC 57](../specs/57-performance-dashboard-render-and-hydration.md)
-(render e hidratación del dashboard), junto con la meta de Lighthouse ≥ 90
-y los dos criterios del Profiler.
+(dashboard render and hydration), together with the Lighthouse ≥ 90 goal and
+the two Profiler criteria.
 
-- **Sheets de detalle** de Deuda, Meta, Gasto fijo e Ingreso fijo: siguen en
-  el JS inicial de sus páginas (por eso `/dashboard/personal/debts` baja
-  solo 3 %). Su contenido está acoplado al Sheet (estado de edición, datos
-  que se piden al abrir, diálogos hermanos); diferirlo es un refactor
-  propio.
-- **Coste del React Compiler:** su memoización agrega ~1 % en las páginas
-  públicas y ~120 kB en `/dashboard/personal/transactions` antes de
-  diferir. Se revisa con las cifras de campo de 56c.
+- **Detail Sheets** for Debt, Goal, Recurring expense and Recurring income:
+  still in their pages' initial JS (that's why `/dashboard/personal/debts`
+  only drops 3 %). Their content is coupled to the Sheet (edit state, data
+  fetched on open, sibling dialogs); deferring it is a refactor of its own.
+- **React Compiler cost:** its memoization adds ~1 % on the public pages and
+  ~120 kB on `/dashboard/personal/transactions` before deferring. It's
+  reviewed with 56c's field figures.
 
-## Landing y páginas públicas (SPEC 56c)
+## Landing and public pages (SPEC 56c)
 
-### Método
+### Method
 
-- **Lighthouse:** igual que en 56a (CLI 12.8.2, perfil móvil, Chromium de
-  Playwright en headless, mediana de 3), sin sesión, sobre `/`,
-  `/legal/privacy`, `/legal/terms` y `/mcp`.
-- **Bytes transferidos de `/`:** script local de Playwright (fuera del
-  repo) con la red "Fast 4G" de DevTools y la caché desactivada por CDP.
-  Suma `encodedDataLength` de cada petición: "Sin scroll" a los 5 s del
-  evento `load`; "Con scroll" tras bajar hasta el final de a 400 px y
-  esperar 5 s. Mediana de 3, en móvil (Pixel 7) y escritorio
-  (1440 × 900).
-- **JS inicial:** suma de los `<script src>` del HTML de cada ruta, en
-  bruto y con gzip (como en 56a).
+- **Lighthouse:** same as in 56a (CLI 12.8.2, mobile profile, Playwright's
+  Chromium in headless, median of 3), without a session, on `/`,
+  `/legal/privacy`, `/legal/terms` and `/mcp`.
+- **Bytes transferred for `/`:** a local Playwright script (outside the
+  repo) with DevTools' "Fast 4G" network and the cache disabled via CDP. It
+  adds up each request's `encodedDataLength`: "No scroll" 5 s after the
+  `load` event; "With scroll" after scrolling to the end in 400 px steps and
+  waiting 5 s. Median of 3, on mobile (Pixel 7) and desktop (1440 × 900).
+- **Initial JS:** the sum of the `<script src>` in each route's HTML, raw
+  and with gzip (as in 56a).
 
-### Antes
+### Before
 
-Medido el 2026-11-27 en producción, sobre `master` (v0.3.1 con 56a, 56b y
-57 fusionados).
+Measured on 2026-11-27 in production, on `master` (v0.3.1 with 56a, 56b and
+57 merged).
 
-**Lighthouse móvil**
+**Mobile Lighthouse**
 
-| Ruta             | Performance | LCP   | TBT      | CLS   | TTFB  | Peso     |
+| Route            | Performance | LCP   | TBT      | CLS   | TTFB  | Weight   |
 | ---------------- | ----------- | ----- | -------- | ----- | ----- | -------- |
-| `/`              | 70          | 3,4 s | 914 ms   | 0,000 | 87 ms | 1.048 kB |
-| `/legal/privacy` | 87          | 2,5 s | 388 ms   | 0,000 | 88 ms | 398 kB   |
-| `/legal/terms`   | 89          | 2,5 s | 339 ms   | 0,000 | 91 ms | 397 kB   |
-| `/mcp`           | 72          | 2,9 s | 1.022 ms | 0,000 | 88 ms | 706 kB   |
+| `/`              | 70          | 3.4 s | 914 ms   | 0.000 | 87 ms | 1,048 kB |
+| `/legal/privacy` | 87          | 2.5 s | 388 ms   | 0.000 | 88 ms | 398 kB   |
+| `/legal/terms`   | 89          | 2.5 s | 339 ms   | 0.000 | 91 ms | 397 kB   |
+| `/mcp`           | 72          | 2.9 s | 1,022 ms | 0.000 | 88 ms | 706 kB   |
 
-El TBT de `/` varía mucho entre corridas (530–1.947 ms).
+The TBT of `/` varies a lot between runs (530–1,947 ms).
 
-**JS inicial**
+**Initial JS**
 
-| Ruta             | Chunks | JS     | gzip   |
+| Route            | Chunks | JS     | gzip   |
 | ---------------- | ------ | ------ | ------ |
 | `/`              | 18     | 991 kB | 323 kB |
 | `/legal/privacy` | 10     | 606 kB | 189 kB |
 | `/legal/terms`   | 10     | 606 kB | 189 kB |
 | `/mcp`           | 17     | 857 kB | 277 kB |
 
-**Bytes transferidos de `/`**
+**Bytes transferred for `/`**
 
-| Pantalla   | Sin scroll | Con scroll |
-| ---------- | ---------- | ---------- |
-| Móvil      | 1.018 kB   | 2.948 kB   |
-| Escritorio | 1.560 kB   | 3.490 kB   |
+| Screen  | No scroll | With scroll |
+| ------- | --------- | ----------- |
+| Mobile  | 1,018 kB  | 2,948 kB    |
+| Desktop | 1,560 kB  | 3,490 kB    |
 
-Videos sin scroll: el video del hero (`hero-mobile.webm` 496 kB en móvil,
-`hero.webm` 1.037 kB en escritorio) y los pósters del hero, del demo y de
-`registros`. Al bajar se suman `registros.webm` (1.612 kB, el clip de la
-pestaña activa) y `agentes.webm` (244 kB). El demo no baja sin play.
+Videos without scroll: the hero video (`hero-mobile.webm` 496 kB on mobile,
+`hero.webm` 1,037 kB on desktop) and the posters of the hero, the demo and
+`registros`. Scrolling down adds `registros.webm` (1,612 kB, the active
+tab's clip) and `agentes.webm` (244 kB). The demo doesn't download without
+play.
 
-**Hallazgo:** con `unoptimized`, `getImageProps` no devuelve `srcSet`, así
-que las dos `<source>` del `<picture>` del hero salen vacías y el `<img>`
-pinta `hero-mobile-poster.webp` (720 × 1280) también en escritorio. Se
-corrige en el paso 6 (imágenes de las públicas).
+**Finding:** with `unoptimized`, `getImageProps` doesn't return `srcSet`, so
+the two `<source>` elements of the hero's `<picture>` come out empty and the
+`<img>` paints `hero-mobile-poster.webp` (720 × 1280) on desktop too. It's
+fixed in step 6 (public page images).
 
 ### Videos
 
-Re-codificados con FFmpeg desde los masters de `video/renders/` y
-`video/hero/renders/`, con los mismos fotogramas y la misma duración. La
-calidad se compara con SSIM frente al master y con recortes 1:1 del mismo
-fotograma (los clips, al ancho de la tarjeta: 800 px).
+Re-encoded with FFmpeg from the masters in `video/renders/` and
+`video/hero/renders/`, with the same frames and the same duration. Quality
+is compared with SSIM against the master and with 1:1 crops of the same
+frame (clips, at the card's width: 800 px).
 
-| Video                           | Antes    | Después | Ajustes                                            |
-| ------------------------------- | -------- | ------- | -------------------------------------------------- |
-| Clips (5 × MP4 + WebM + póster) | 12,6 MB  | 7,3 MB  | 1280 × 720, H.264 CRF 26, VP9 CRF 36               |
-| `demo.mp4` / `demo.webm`        | 12,05 MB | 8,94 MB | 1920 × 1080, H.264 CRF 32 (antes 31), VP9 CRF 53   |
-| Hero (4 videos + 2 pósters)     | 4,10 MB  | 2,99 MB | H.264 CRF 36 / 34 (antes 32 / 31), VP9 CRF 45 (42) |
-| **`public/videos`**             | 28,8 MB  | 19,8 MB |                                                    |
+| Video                           | Before   | After   | Settings                                         |
+| ------------------------------- | -------- | ------- | ------------------------------------------------ |
+| Clips (5 × MP4 + WebM + poster) | 12.6 MB  | 7.3 MB  | 1280 × 720, H.264 CRF 26, VP9 CRF 36             |
+| `demo.mp4` / `demo.webm`        | 12.05 MB | 8.94 MB | 1920 × 1080, H.264 CRF 32 (was 31), VP9 CRF 53   |
+| Hero (4 videos + 2 posters)     | 4.10 MB  | 2.99 MB | H.264 CRF 36 / 34 (was 32 / 31), VP9 CRF 45 (42) |
+| **`public/videos`**             | 28.8 MB  | 19.8 MB |                                                  |
 
-- **Clips:** a 800 px el SSIM baja de 0,9967 a 0,9948 (MP4) y queda igual
-  en WebM (0,974 → 0,973). En los recortes no se ve diferencia.
-- **Demo:** en H.264 los separadores finos de la UI (líneas de bajo
-  contraste) se pierden desde CRF 33; `aq-mode=3` y menos deblock no lo
-  arreglan. VP9 los conserva hasta CRF 53, así que el ahorro sale del WebM,
-  que es la primera `<source>`. El MP4 (respaldo) solo sube un punto.
-- **Hero:** SSIM 0,981 → 0,974 (escritorio) y 0,983 → 0,978 (móvil). A 1:1
-  el grano de la madera se suaviza un poco; bajo la sombra del hero no se
-  nota.
+- **Clips:** at 800 px SSIM drops from 0.9967 to 0.9948 (MP4) and stays the
+  same in WebM (0.974 → 0.973). No difference is visible in the crops.
+- **Demo:** in H.264 the UI's thin separators (low-contrast lines) are lost
+  from CRF 33; `aq-mode=3` and less deblocking don't fix it. VP9 keeps them
+  up to CRF 53, so the savings come from the WebM, which is the first
+  `<source>`. The MP4 (fallback) only goes up one point.
+- **Hero:** SSIM 0.981 → 0.974 (desktop) and 0.983 → 0.978 (mobile). At 1:1
+  the wood grain softens a bit; under the hero's shade it isn't noticeable.
 
-### JS de las públicas
+### JS of the public pages
 
-Bundle Analyzer de Turbopack con el método de 56b (módulos de los chunks
-iniciales del cliente). Antes, en `master`:
+Turbopack's Bundle Analyzer with 56b's method (modules of the client's
+initial chunks). Before, on `master`:
 
-| Ruta            | Chunks | JS inicial | Lo que sobraba en el primer pintado                                                                                  |
+| Route           | Chunks | Initial JS | What was extra in the first paint                                                                                    |
 | --------------- | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------- |
-| `/`             | 17     | 924,3 kB   | `motion-dom` 112,6 kB y `framer-motion` 21 kB (demo y tour, bajo el pliegue), `sonner` 35,1 kB, Popover de FieldHelp |
-| `/legal/[slug]` | 9      | 491,3 kB   | nada: casi todo es `next` (460 kB)                                                                                   |
-| `/mcp`          | 16     | 789,3 kB   | `sonner` 35,1 kB, Popover de FieldHelp (`@base-ui/react`, `@floating-ui/*`, `config/help.ts` 10,7 kB)                |
+| `/`             | 17     | 924.3 kB   | `motion-dom` 112.6 kB and `framer-motion` 21 kB (demo and tour, below the fold), `sonner` 35.1 kB, FieldHelp Popover |
+| `/legal/[slug]` | 9      | 491.3 kB   | nothing: almost everything is `next` (460 kB)                                                                        |
+| `/mcp`          | 16     | 789.3 kB   | `sonner` 35.1 kB, FieldHelp Popover (`@base-ui/react`, `@floating-ui/*`, `config/help.ts` 10.7 kB)                   |
 
-Después:
+After:
 
-| Ruta            | Chunks | JS inicial         |
+| Route           | Chunks | Initial JS         |
 | --------------- | ------ | ------------------ |
-| `/`             | 13     | 583,7 kB (−36,9 %) |
-| `/legal/[slug]` | 9      | 491,3 kB           |
-| `/mcp`          | 13     | 588,1 kB (−25,5 %) |
+| `/`             | 13     | 583.7 kB (−36.9 %) |
+| `/legal/[slug]` | 9      | 491.3 kB           |
+| `/mcp`          | 13     | 588.1 kB (−25.5 %) |
 
-### Rutas
+### Routes
 
-`/`, `/legal/*` y `/mcp` salen como Partial Prerender (◐) en `next build`,
-con el shell estático. Lo único dinámico es la isla de sesión del header
-(`SiteHeaderSession`, lee cookies dentro de un `Suspense` cuyo fallback es
-el estado sin sesión). `getRepoStars` (`"use cache"` + `cacheLife("hours")`)
-queda dentro del shell prerenderizado (revalida cada hora) y no lo bloquea.
+`/`, `/legal/*` and `/mcp` come out as Partial Prerender (◐) in
+`next build`, with the static shell. The only dynamic part is the header's
+session island (`SiteHeaderSession`, which reads cookies inside a `Suspense`
+whose fallback is the signed-out state). `getRepoStars` (`"use cache"` +
+`cacheLife("hours")`) stays inside the prerendered shell (revalidates every
+hour) and doesn't block it.
 
-### Lo aplicado
+### What was applied
 
-- **Videos re-codificados** (ver arriba).
-- **Caché de los videos.** `/videos/*` responde con
-  `public, max-age=604800, stale-while-revalidate=86400` en
-  `Cache-Control` (`headers()` en `next.config.ts`).
-- **Clips al acercarse.** `feature-clip.tsx` monta las `<source>` cuando la
-  tarjeta está a menos de un viewport (`rootMargin: "100% 0px"`).
-- **Hero después del LCP.** En la línea base el video del hero empezaba a
-  bajar 70–170 ms antes de pintar el póster: el servidor lo pintaba con
-  `autoPlay` y sus `<source>`. `hero-video.tsx` monta las fuentes tras
-  `load` y en idle, y llama a `play()`; ahora empieza ~0,5 s después del
-  LCP. Sin JS queda el póster.
-- **Póster del hero en escritorio.** Las `<source>` del `<picture>` llevan
-  la ruta del archivo; antes salían vacías y escritorio pintaba el póster
-  vertical del móvil.
-- **Islas bajo el pliegue.** `DemoPlayer` y `FeatureTour` se cargan con
-  `lazyWithPreload` (`landing-islands-lazy.tsx`): el servidor las pinta
-  igual y su JS, con el de `motion`, se hidrata aparte.
-- **`McpUrlField`** usa `Label` en vez de `FieldLabel` (no usa ayuda ni
-  estado), y **`CopyButton`** pide `sonner` al copiar: en las públicas no
-  hay `Toaster`.
-- **Vercel Speed Insights** en `app/layout.tsx`, con `normalizeVitalsUrl`
-  (`src/libs/vitals-url.ts`) en `beforeSend`.
+- **Re-encoded videos** (see above).
+- **Video caching.** `/videos/*` answers with
+  `public, max-age=604800, stale-while-revalidate=86400` in `Cache-Control`
+  (`headers()` in `next.config.ts`).
+- **Clips on approach.** `feature-clip.tsx` mounts the `<source>` elements
+  when the card is less than one viewport away (`rootMargin: "100% 0px"`).
+- **Hero after the LCP.** In the baseline the hero video started
+  downloading 70–170 ms before the poster painted: the server painted it
+  with `autoPlay` and its `<source>` elements. `hero-video.tsx` mounts the
+  sources after `load` and on idle, and calls `play()`; now it starts
+  ~0.5 s after the LCP. Without JS the poster stays.
+- **Hero poster on desktop.** The `<picture>`'s `<source>` elements carry
+  the file path; before they came out empty and desktop painted the mobile
+  vertical poster.
+- **Islands below the fold.** `DemoPlayer` and `FeatureTour` are loaded with
+  `lazyWithPreload` (`landing-islands-lazy.tsx`): the server paints them
+  the same and their JS, with `motion`'s, hydrates separately.
+- **`McpUrlField`** uses `Label` instead of `FieldLabel` (it uses no help or
+  state), and **`CopyButton`** requests `sonner` on copy: public pages have
+  no `Toaster`.
+- **Vercel Speed Insights** in `app/layout.tsx`, with `normalizeVitalsUrl`
+  (`src/libs/vitals-url.ts`) in `beforeSend`.
 
-### Después
+### After
 
-Medido el 2026-11-27 en el Preview de la rama (commit `1cb1f16`, `iad1`),
-con los mismos scripts que "Antes". Al Preview se entra con un enlace
-compartido de Vercel (`_vercel_share`, 23 h), cuya cookie `_vercel_jwt` se
-pasa a Lighthouse y a Playwright, con `x-vercel-skip-toolbar: 1` para que la
-barra de Vercel no cuente. En `/` y `/mcp`, mediana de 5 corridas, porque
-el TBT varía mucho entre corridas.
+Measured on 2026-11-27 on the branch's Preview (commit `1cb1f16`, `iad1`),
+with the same scripts as "Before". The Preview is accessed with a Vercel
+share link (`_vercel_share`, 23 h), whose `_vercel_jwt` cookie is passed to
+Lighthouse and Playwright, with `x-vercel-skip-toolbar: 1` so the Vercel
+toolbar doesn't count. On `/` and `/mcp`, median of 5 runs, because TBT
+varies a lot between runs.
 
-**Lighthouse móvil** (entre paréntesis, "Antes")
+**Mobile Lighthouse** (in parentheses, "Before")
 
-| Ruta             | Performance | LCP           | TBT               | CLS   | TTFB  | Peso              |
+| Route            | Performance | LCP           | TBT               | CLS   | TTFB  | Weight            |
 | ---------------- | ----------- | ------------- | ----------------- | ----- | ----- | ----------------- |
-| `/`              | 72 (70)     | 3,7 s (3,4 s) | 753 ms (914 ms)   | 0,000 | 86 ms | 903 kB (1.048 kB) |
-| `/legal/privacy` | 95 (87)     | 2,4 s (2,5 s) | 174 ms (388 ms)   | 0,000 | 85 ms | 302 kB (398 kB)   |
-| `/legal/terms`   | 95 (89)     | 2,4 s (2,5 s) | 159 ms (339 ms)   | 0,000 | 85 ms | 300 kB (397 kB)   |
-| `/mcp`           | 91 (72)     | 2,5 s (2,9 s) | 313 ms (1.022 ms) | 0,000 | 87 ms | 616 kB (706 kB)   |
+| `/`              | 72 (70)     | 3.7 s (3.4 s) | 753 ms (914 ms)   | 0.000 | 86 ms | 903 kB (1,048 kB) |
+| `/legal/privacy` | 95 (87)     | 2.4 s (2.5 s) | 174 ms (388 ms)   | 0.000 | 85 ms | 302 kB (398 kB)   |
+| `/legal/terms`   | 95 (89)     | 2.4 s (2.5 s) | 159 ms (339 ms)   | 0.000 | 85 ms | 300 kB (397 kB)   |
+| `/mcp`           | 91 (72)     | 2.5 s (2.9 s) | 313 ms (1,022 ms) | 0.000 | 87 ms | 616 kB (706 kB)   |
 
-En `/`, el TBT de las 5 corridas fue de 332 a 1.381 ms y el LCP de 2,6 a
-3,9 s.
+On `/`, the TBT of the 5 runs went from 332 to 1,381 ms and the LCP from 2.6
+to 3.9 s.
 
-**JS inicial**
+**Initial JS**
 
-| Ruta             | Chunks | JS              | gzip            |
+| Route            | Chunks | JS              | gzip            |
 | ---------------- | ------ | --------------- | --------------- |
 | `/`              | 14     | 702 kB (991 kB) | 223 kB (323 kB) |
 | `/legal/privacy` | 10     | 610 kB (606 kB) | 191 kB (189 kB) |
 | `/legal/terms`   | 10     | 610 kB (606 kB) | 191 kB (189 kB) |
 | `/mcp`           | 14     | 707 kB (857 kB) | 226 kB (277 kB) |
 
-Las legales suben 4 kB por el componente de Speed Insights del layout raíz.
+The legal pages go up 4 kB because of the root layout's Speed Insights
+component.
 
-**Bytes transferidos de `/`**
+**Bytes transferred for `/`**
 
-| Pantalla   | Sin scroll          | Con scroll          |
-| ---------- | ------------------- | ------------------- |
-| Móvil      | 873 kB (1.018 kB)   | 2.178 kB (2.948 kB) |
-| Escritorio | 1.348 kB (1.560 kB) | 2.653 kB (3.490 kB) |
+| Screen  | No scroll           | With scroll         |
+| ------- | ------------------- | ------------------- |
+| Mobile  | 873 kB (1,018 kB)   | 2,178 kB (2,948 kB) |
+| Desktop | 1,348 kB (1,560 kB) | 2,653 kB (3,490 kB) |
 
-Sin scroll ya no se pide ningún clip ni el demo. El video del hero sí, pero
-después del LCP. Escritorio pinta `hero-poster.webp` (50 kB) en vez del
-póster del móvil.
+Without scroll no clip or demo is requested anymore. The hero video is, but
+after the LCP. Desktop paints `hero-poster.webp` (50 kB) instead of the
+mobile poster.
 
-**Cache-Control:** `/videos/*` responde
-`public, max-age=604800, stale-while-revalidate=86400` en el Preview.
+**Cache-Control:** `/videos/*` answers
+`public, max-age=604800, stale-while-revalidate=86400` on the Preview.
 
-### Pendiente
+### Pending
 
-La meta de Lighthouse ≥ 90 se cumple en `/legal/*`. En `/mcp` solo falta el
-TBT (313 ms frente a 200 ms). `/` no llega: en la corrida mediana, el LCP es
-el `<h1>` del hero (texto), con ~1,9 s de "Render Delay". Lo que queda ya
-no es JS de la landing:
+The Lighthouse ≥ 90 goal is met on `/legal/*`. On `/mcp` only TBT is missing
+(313 ms against 200 ms). `/` doesn't get there: in the median run, the LCP
+is the hero's `<h1>` (text), with ~1.9 s of "Render Delay". What's left is no
+longer the landing's JS:
 
-- **CSS que bloquea el render.** Una sola hoja de 174 kB (31 kB comprimida)
-  con los estilos de toda la app, también los del dashboard. Las palancas
-  son separar el CSS por grupo de rutas o `experimental.inlineCss` (el CSS
-  viaja en el HTML; afecta a toda la app y a la caché de los que vuelven).
-- **Costo de estilos.** ~1 s de "Style & Layout" a 4× y tareas largas sin
-  atribuir de hasta 836 ms, el mismo costo de Tailwind 4 que encontró
-  SPEC 57.
-- **Métricas de campo.** Con Speed Insights activo, el LCP y el INP p75 de
-  usuarios reales dicen si el problema se ve fuera del laboratorio antes de
-  abrir un spec para esto.
+- **Render-blocking CSS.** A single 174 kB sheet (31 kB compressed) with the
+  whole app's styles, including the dashboard's. The levers are splitting
+  CSS by route group or `experimental.inlineCss` (CSS travels in the HTML;
+  it affects the whole app and returning visitors' cache).
+- **Style cost.** ~1 s of "Style & Layout" at 4× and unattributed long
+  tasks of up to 836 ms, the same Tailwind 4 cost SPEC 57 found.
+- **Field metrics.** With Speed Insights on, real users' p75 LCP and INP
+  say whether the problem shows outside the lab before opening a spec for
+  it.
 
-## Resumen de la serie (56a, 56b, 56c)
+## Series summary (56a, 56b, 56c)
 
-Desde la línea base de 56a (v0.3.1, 2026-11-26) hasta el cierre de 56c
-(v0.4.0). Cada fila compara medidas con el mismo método. Cuando la cifra
-final la dio SPEC 57, que siguió la serie en el dashboard, se indica.
+From 56a's baseline (v0.3.1, 2026-11-26) to the close of 56c (v0.4.0). Each
+row compares measures with the same method. When the final figure came from
+SPEC 57, which continued the series in the dashboard, it's noted.
 
-| Métrica                                            | Antes          | Después        | Diferencia | Spec      |
-| -------------------------------------------------- | -------------- | -------------- | ---------- | --------- |
-| Documento de `/dashboard/personal`                 | 739 ms         | 517 ms         | −30 %      | 56a       |
-| Documento de `/`                                   | 266 ms         | 210 ms         | −21 %      | 56a       |
-| Lectura de un espacio completo con RLS             | ~38 ms         | 2–6 ms         | −85–95 %   | 56a       |
-| JS inicial de `/dashboard/personal` (`next build`) | 2.003 kB       | 1.314 kB       | −34 %      | 56b       |
-| JS inicial de `/dashboard/personal/reports`        | 1.986 kB       | 1.253 kB       | −37 %      | 56b       |
-| JS inicial de `/dashboard/personal/debts`          | 1.774 kB       | 1.578 kB       | −11 %      | 57        |
-| Componentes al hidratar Movimientos (móvil)        | 2.307          | 1.695          | −27 %      | 57        |
-| JS inicial de `/` (`<script>` del HTML)            | 991 kB         | 702 kB         | −29 %      | 56c       |
-| JS inicial de `/mcp`                               | 857 kB         | 707 kB         | −18 %      | 56c       |
-| Bytes de `/` sin scroll (móvil, Fast 4G)           | 1.018 kB       | 873 kB         | −14 %      | 56c       |
-| Bytes de `/` con scroll hasta el final (móvil)     | 2.948 kB       | 2.178 kB       | −26 %      | 56c       |
-| `public/videos`                                    | 28,8 MB        | 19,8 MB        | −31 %      | 56c       |
-| Lighthouse móvil de `/legal/*`                     | 87–89          | 95             | +6–8       | 56c       |
-| Lighthouse móvil de `/mcp`                         | 72             | 91             | +19        | 56c       |
-| Lighthouse móvil de `/`                            | 67 (LCP 3,4 s) | 72 (LCP 3,7 s) | +5         | 56a → 56c |
-| TBT de `/`                                         | 1.217 ms       | 753 ms         | −38 %      | 56a → 56c |
+| Metric                                          | Before         | After          | Difference | Spec      |
+| ----------------------------------------------- | -------------- | -------------- | ---------- | --------- |
+| `/dashboard/personal` document                  | 739 ms         | 517 ms         | −30 %      | 56a       |
+| `/` document                                    | 266 ms         | 210 ms         | −21 %      | 56a       |
+| Reading a whole workspace with RLS              | ~38 ms         | 2–6 ms         | −85–95 %   | 56a       |
+| `/dashboard/personal` initial JS (`next build`) | 2,003 kB       | 1,314 kB       | −34 %      | 56b       |
+| `/dashboard/personal/reports` initial JS        | 1,986 kB       | 1,253 kB       | −37 %      | 56b       |
+| `/dashboard/personal/debts` initial JS          | 1,774 kB       | 1,578 kB       | −11 %      | 57        |
+| Components hydrating Movements (mobile)         | 2,307          | 1,695          | −27 %      | 57        |
+| `/` initial JS (the HTML's `<script>`)          | 991 kB         | 702 kB         | −29 %      | 56c       |
+| `/mcp` initial JS                               | 857 kB         | 707 kB         | −18 %      | 56c       |
+| `/` bytes without scroll (mobile, Fast 4G)      | 1,018 kB       | 873 kB         | −14 %      | 56c       |
+| `/` bytes scrolling to the end (mobile)         | 2,948 kB       | 2,178 kB       | −26 %      | 56c       |
+| `public/videos`                                 | 28.8 MB        | 19.8 MB        | −31 %      | 56c       |
+| `/legal/*` mobile Lighthouse                    | 87–89          | 95             | +6–8       | 56c       |
+| `/mcp` mobile Lighthouse                        | 72             | 91             | +19        | 56c       |
+| `/` mobile Lighthouse                           | 67 (LCP 3.4 s) | 72 (LCP 3.7 s) | +5         | 56a → 56c |
+| `/` TBT                                         | 1,217 ms       | 753 ms         | −38 %      | 56a → 56c |
 
-**Lo que no se cumplió:** la meta de Lighthouse ≥ 90 / LCP ≤ 2,5 s / TBT
-≤ 200 ms en `/` y en el dashboard. En el dashboard el Performance queda en
-50–57 según la máquina (56b y 57). En los dos casos la causa ya no es el
-JS que se descarga: es el LCP de una cifra o un título que espera al
-streaming o al CSS, y el costo de estilos y de `react-dom` con la CPU 4×.
-Las palancas están en "Pendiente" de 56b, 56c y 57. Desde 56c, las
-métricas de campo de Speed Insights deciden cuál atacar primero.
+**What wasn't met:** the Lighthouse ≥ 90 / LCP ≤ 2.5 s / TBT ≤ 200 ms goal
+on `/` and in the dashboard. In the dashboard Performance stays at 50–57
+depending on the machine (56b and 57). In both cases the cause is no longer
+the JS being downloaded: it's the LCP of a figure or a title that waits for
+streaming or CSS, and the cost of styles and `react-dom` with the 4× CPU.
+The levers are in 56b's, 56c's and 57's "Pending". Since 56c, Speed
+Insights' field metrics decide which to tackle first.
 
-## Render e hidratación (SPEC 57)
+## Render and hydration (SPEC 57)
 
-### Método
+### Method
 
-Las medidas de 56b (Lighthouse móvil y Profiler) más dos nuevas. Los
-scripts viven en `tmp/perf-57/` (git-ignorado) y usan la cuenta de pruebas
-de `.env.local`:
+56b's measures (mobile Lighthouse and Profiler) plus two new ones. The
+scripts live in `tmp/perf-57/` (git-ignored) and use the test account from
+`.env.local`:
 
-- **Commits de React** (`measure.mjs`). Build con perfilado
-  (`pnpm next build --profile` + `pnpm next start`) y un hook mínimo de
-  DevTools (`__REACT_DEVTOOLS_GLOBAL_HOOK__`) inyectado antes de los scripts
-  de la página. En cada commit anota `actualDuration` de la raíz y cuenta
-  los componentes que renderizaron: los que se montan o tienen la marca
-  `PerformedWork`. Se saltan los subárboles que React reusó sin tocar, igual
-  que el Profiler de DevTools.
-  - **Profiler:** las tres interacciones de 56b, a 1440 × 900 y sin
-    limitar la CPU. Se anota el commit más largo, cuántos componentes
-    renderiza y el total de la interacción. El tutorial que abre la cuenta
-    de pruebas se quita del DOM sin marcarlo como completado.
-  - **Render en la carga** (hidratación y lo que monta después): todos los
-    commits desde que se abre la ruta hasta 3 s sin commits, con la CPU a
-    4× (como Lighthouse móvil) y a 412 × 823 y 1440 × 900. `networkidle`
-    no sirve como fin: con la CPU a 4×, los `Suspense` siguen hidratando
-    más de 8 s después.
-  - **Por región:** el tiempo propio de cada componente (su
-    `actualDuration` menos el de sus hijos) se suma a la región del DOM
-    donde pinta: aside, header, barra inferior, diálogos y hojas, cada
-    `data-tour` del `main` o "sin DOM" (proveedores y componentes que solo
-    tienen efectos). Turbopack minifica los nombres también con
-    `--profile`, así que se agrupa por región y no por componente.
-- **Payload RSC** (`measure.mjs` y `rsc-rows.mjs`). Las cadenas de
-  `self.__next_f.push([1, …])` del HTML de cada ruta, unidas: es lo que
-  React serializa para hidratar (props de componentes cliente y el árbol de
-  servidor). Se mide en bytes y se separa por fila del protocolo Flight.
-  `self.__next_f` no sirve leído en la página, porque Next lo vacía al
-  procesarlo.
-- **Lighthouse** (`lighthouse.mjs`). El método de 56a/56b: base A y control
-  B intercalados corrida a corrida, mediana de 3 y `benchmarkIndex` de cada
-  corrida. Contra un Preview usa `VERCEL_AUTOMATION_BYPASS_SECRET`.
+- **React commits** (`measure.mjs`). A build with profiling
+  (`pnpm next build --profile` + `pnpm next start`) and a minimal DevTools
+  hook (`__REACT_DEVTOOLS_GLOBAL_HOOK__`) injected before the page's
+  scripts. On each commit it records the root's `actualDuration` and counts
+  the components that rendered: those that mount or carry the
+  `PerformedWork` flag. Subtrees React reused untouched are skipped, just
+  like DevTools' Profiler.
+  - **Profiler:** 56b's three interactions, at 1440 × 900 and without CPU
+    throttling. The longest commit, how many components it renders and the
+    interaction's total are recorded. The tutorial the test account opens is
+    removed from the DOM without marking it as completed.
+  - **Render on load** (hydration and what mounts afterwards): every commit
+    from opening the route until 3 s without commits, with the CPU at 4×
+    (like mobile Lighthouse) and at 412 × 823 and 1440 × 900.
+    `networkidle` doesn't work as the end: with the CPU at 4×, the
+    `Suspense` boundaries keep hydrating more than 8 s later.
+  - **By region:** each component's own time (its `actualDuration` minus its
+    children's) is added to the DOM region where it paints: aside, header,
+    bottom bar, dialogs and sheets, each `data-tour` in `main` or "no DOM"
+    (providers and components that only have effects). Turbopack minifies
+    names even with `--profile`, so it's grouped by region and not by
+    component.
+- **RSC payload** (`measure.mjs` and `rsc-rows.mjs`). The
+  `self.__next_f.push([1, …])` strings from each route's HTML, joined: it's
+  what React serializes to hydrate (client component props and the server
+  tree). It's measured in bytes and split by Flight protocol row.
+  `self.__next_f` doesn't work read from the page, because Next empties it
+  when processing it.
+- **Lighthouse** (`lighthouse.mjs`). 56a/56b's method: base A and control B
+  interleaved run by run, median of 3 and each run's `benchmarkIndex`.
+  Against a Preview it uses `VERCEL_AUTOMATION_BYPASS_SECRET`.
 
-### Antes
+### Before
 
-Medido el 2026-11-26 sobre `master` (`de555fb`, con SPEC 56b fusionado), en
-el build de producción local contra la Supabase remota.
+Measured on 2026-11-26 on `master` (`de555fb`, with SPEC 56b merged), on
+the local production build against the remote Supabase.
 
-**Lighthouse móvil local** (`next start` sin perfilado, mediana de 3)
+**Local mobile Lighthouse** (`next start` without profiling, median of 3)
 
-| Ruta                               | Performance | LCP   | TBT      | CLS   | `benchmarkIndex`  |
+| Route                              | Performance | LCP   | TBT      | CLS   | `benchmarkIndex`  |
 | ---------------------------------- | ----------- | ----- | -------- | ----- | ----------------- |
-| `/dashboard/personal`              | 44          | 5,1 s | 3.270 ms | 0,000 | 1.054, 873, 930   |
-| `/dashboard/personal/transactions` | 47          | 5,1 s | 3.120 ms | 0,000 | 834, 750, 905     |
-| `/dashboard/personal/reports`      | 42          | 6,5 s | 4.245 ms | 0,002 | 669, 1.431, 1.009 |
+| `/dashboard/personal`              | 44          | 5.1 s | 3,270 ms | 0.000 | 1,054, 873, 930   |
+| `/dashboard/personal/transactions` | 47          | 5.1 s | 3,120 ms | 0.000 | 834, 750, 905     |
+| `/dashboard/personal/reports`      | 42          | 6.5 s | 4,245 ms | 0.002 | 669, 1,431, 1,009 |
 
-La CPU de la máquina estuvo por debajo del mínimo del criterio (1.200) en
-8 de 9 corridas, y el servidor corre en la misma máquina. Sirve como
-referencia del orden de magnitud, no para cerrar el criterio. El LCP de
-Reportes es el `dd` del balance del periodo. El 93 % de su tiempo es
-"Render Delay" (6,1 s, con 490 ms de TTFB): el HTML ya llegó y el hilo
-principal está ocupado. En el hilo principal de esa corrida hay 6,3 s de
-evaluación de script y **2,8 s de estilo y layout**. Lo segundo no se había
-medido en 56b: los selectores `:has()` del tema por espacio
-(`globals.css`) y de la barra inferior
-(`[body:has([role='dialog'])_&]:hidden`) son candidatos, porque invalidan
-estilos en cada cambio del DOM durante el streaming.
+The machine's CPU was below the criterion's minimum (1,200) in 8 of 9 runs,
+and the server runs on the same machine. It serves as an order-of-magnitude
+reference, not to close the criterion. Reports' LCP is the period balance's
+`dd`. 93 % of its time is "Render Delay" (6.1 s, with 490 ms of TTFB): the
+HTML has already arrived and the main thread is busy. On that run's main
+thread there are 6.3 s of script evaluation and **2.8 s of style and
+layout**. The latter hadn't been measured in 56b: the `:has()` selectors of
+the per-workspace theme (`globals.css`) and of the bottom bar
+(`[body:has([role='dialog'])_&]:hidden`) are candidates, because they
+invalidate styles on every DOM change during streaming.
 
-**Profiler** (sin limitar la CPU)
+**Profiler** (without CPU throttling)
 
-| Interacción                    | Commit más largo | Componentes en ese commit | Commits | Componentes en total |
-| ------------------------------ | ---------------- | ------------------------- | ------- | -------------------- |
-| Buscar en Movimientos          | 94 ms            | 1.466                     | 10      | 1.590                |
-| Cambiar de mes en Reportes     | 24 ms            | 268                       | 27      | 3.370                |
-| Abrir el diálogo de movimiento | 63 ms            | 225                       | 8       | 298                  |
+| Interaction              | Longest commit | Components in that commit | Commits | Total components |
+| ------------------------ | -------------- | ------------------------- | ------- | ---------------- |
+| Search in Movements      | 94 ms          | 1,466                     | 10      | 1,590            |
+| Change month in Reports  | 24 ms          | 268                       | 27      | 3,370            |
+| Open the movement dialog | 63 ms          | 225                       | 8       | 298              |
 
-Entre corridas, el commit más largo varía: 89–119 ms al buscar, 24–37 ms al
-cambiar de mes y 18–63 ms al abrir el diálogo. Ninguno pasa de 200 ms sin
-limitar la CPU. Al buscar, el commit más largo repinta la tabla entera
-(526 componentes) y las acciones de fila (444). Lo dispara la página nueva
-que llega del servidor, no cada tecla. Cambiar de mes repinta sobre todo la
-gráfica de tendencia (189 componentes).
+Between runs, the longest commit varies: 89–119 ms when searching, 24–37 ms
+when changing month and 18–63 ms when opening the dialog. None goes over
+200 ms without CPU throttling. When searching, the longest commit repaints
+the whole table (526 components) and the row actions (444). It's triggered
+by the new page arriving from the server, not by each keystroke. Changing
+month mostly repaints the trend chart (189 components).
 
-**Render en la carga** (CPU 4×)
+**Render on load** (4× CPU)
 
-| Ruta                               | Pantalla  | Render total | Commits | Commit más largo | Componentes |
-| ---------------------------------- | --------- | ------------ | ------- | ---------------- | ----------- |
-| `/dashboard/personal`              | 412 × 823 | 3.943 ms     | 42      | 887 ms           | 1.199       |
-| `/dashboard/personal`              | 1440×900  | 3.877 ms     | 38      | 745 ms           | 1.477       |
-| `/dashboard/personal/transactions` | 412 × 823 | 3.696 ms     | 33      | 1.673 ms         | 2.307       |
-| `/dashboard/personal/transactions` | 1440×900  | 3.550 ms     | 27      | 1.712 ms         | 2.182       |
-| `/dashboard/personal/reports`      | 412 × 823 | 4.058 ms     | 40      | 1.193 ms         | 1.667       |
-| `/dashboard/personal/reports`      | 1440×900  | 4.771 ms     | 52      | 786 ms           | 2.363       |
+| Route                              | Screen    | Total render | Commits | Longest commit | Components |
+| ---------------------------------- | --------- | ------------ | ------- | -------------- | ---------- |
+| `/dashboard/personal`              | 412 × 823 | 3,943 ms     | 42      | 887 ms         | 1,199      |
+| `/dashboard/personal`              | 1440×900  | 3,877 ms     | 38      | 745 ms         | 1,477      |
+| `/dashboard/personal/transactions` | 412 × 823 | 3,696 ms     | 33      | 1,673 ms       | 2,307      |
+| `/dashboard/personal/transactions` | 1440×900  | 3,550 ms     | 27      | 1,712 ms       | 2,182      |
+| `/dashboard/personal/reports`      | 412 × 823 | 4,058 ms     | 40      | 1,193 ms       | 1,667      |
+| `/dashboard/personal/reports`      | 1440×900  | 4,771 ms     | 52      | 786 ms         | 2,363      |
 
-Por región (tiempo propio, ms · componentes), 412 × 823 salvo que se
-indique:
+By region (own time, ms · components), 412 × 823 unless noted:
 
-| Región                                  | `/personal`          | `/transactions`      | `/reports`           |
-| --------------------------------------- | -------------------- | -------------------- | -------------------- |
-| Gráfica de tendencia (`*-trend`)        | 1.481 · 624          | —                    | 1.707 · 669          |
-| Tabla de Movimientos                    | —                    | 766 · 857            | —                    |
-| Acciones de fila de la tabla            | —                    | 226 · 460            | —                    |
-| Sin DOM (proveedores y efectos)         | 572 · 202            | 482 · 551            | 632 · 299            |
-| Header (accesos rápidos, título, ayuda) | 299 · 44             | 310 · 44             | 161 · 49             |
-| Aside (oculto en el teléfono)           | 164 · 52             | 169 · 52             | 40 · 52              |
-| Barra inferior (oculta en escritorio)   | 57 · 22 (escritorio) | 63 · 22 (escritorio) | 65 · 22 (escritorio) |
-| Hoja de acciones rápidas (autoabierta)  | 69 · 63              | 60 · 63              | 39 · 63              |
+| Region                              | `/personal`       | `/transactions`   | `/reports`        |
+| ----------------------------------- | ----------------- | ----------------- | ----------------- |
+| Trend chart (`*-trend`)             | 1,481 · 624       | —                 | 1,707 · 669       |
+| Movements table                     | —                 | 766 · 857         | —                 |
+| Table row actions                   | —                 | 226 · 460         | —                 |
+| No DOM (providers and effects)      | 572 · 202         | 482 · 551         | 632 · 299         |
+| Header (quick actions, title, help) | 299 · 44          | 310 · 44          | 161 · 49          |
+| Aside (hidden on phones)            | 164 · 52          | 169 · 52          | 40 · 52           |
+| Bottom bar (hidden on desktop)      | 57 · 22 (desktop) | 63 · 22 (desktop) | 65 · 22 (desktop) |
+| Quick actions sheet (auto-opened)   | 69 · 63           | 60 · 63           | 39 · 63           |
 
-Lo que se ve:
+What shows:
 
-- El shell hidrata en las dos pantallas lo que solo se ve en una: en el
-  teléfono, los 52 componentes del aside de escritorio, y en escritorio,
-  los 22 de la barra inferior. En el teléfono, además, la hoja de accesos
-  rápidos se abre sola al entrar (SPEC 15) y monta sus 63 componentes.
-- La gráfica de tendencia es lo más caro del Resumen y de Reportes
-  (~1,5 s con la CPU a 4×), aunque su chunk ya era diferido (56b). Se
-  difiere la descarga, pero el montaje de Recharts sigue ocurriendo en la
-  carga.
-- En Movimientos, la tabla y sus acciones de fila suman ~1 s y forman el
-  commit más largo de la carga (1,7 s): las 50 filas hidratan de una vez.
+- The shell hydrates on both screens what's only visible on one: on phones,
+  the desktop aside's 52 components, and on desktop, the bottom bar's 22.
+  On phones, also, the quick actions sheet opens by itself on entry
+  (SPEC 15) and mounts its 63 components.
+- The trend chart is the most expensive part of Summary and Reports (~1.5 s
+  with the CPU at 4×), even though its chunk was already deferred (56b). The
+  download is deferred, but Recharts' mounting still happens on load.
+- In Movements, the table and its row actions add up to ~1 s and make the
+  load's longest commit (1.7 s): the 50 rows hydrate at once.
 
-**Payload RSC**
+**RSC payload**
 
-| Ruta                               | RSC      | HTML     | `className` en el RSC | Fila más pesada                           |
-| ---------------------------------- | -------- | -------- | --------------------- | ----------------------------------------- |
-| `/dashboard/personal`              | 204,3 kB | 400,9 kB | 85,3 kB (42 %)        | Contexto de los accesos rápidos: 7,1 kB   |
-| `/dashboard/personal/transactions` | 146,4 kB | 491,8 kB | 49,5 kB (34 %)        | Filtros con categorías y cuentas: 14,5 kB |
-| `/dashboard/personal/reports`      | 166,8 kB | 352,7 kB | 63,1 kB (38 %)        | Contexto de los accesos rápidos: 7,1 kB   |
+| Route                              | RSC      | HTML     | `className` in the RSC | Heaviest row                                  |
+| ---------------------------------- | -------- | -------- | ---------------------- | --------------------------------------------- |
+| `/dashboard/personal`              | 204.3 kB | 400.9 kB | 85.3 kB (42 %)         | Quick actions context: 7.1 kB                 |
+| `/dashboard/personal/transactions` | 146.4 kB | 491.8 kB | 49.5 kB (34 %)         | Filters with categories and accounts: 14.5 kB |
+| `/dashboard/personal/reports`      | 166.8 kB | 352.7 kB | 63.1 kB (38 %)         | Quick actions context: 7.1 kB                 |
 
-El contexto de los accesos rápidos viaja en cada ruta de Personal. En la
-cuenta de pruebas lleva 19 categorías (5,6 kB) y 3 cuentas (1,2 kB), sin
-metas, deudas, cobros, pagos pendientes ni ingresos fijos activos. En una
-cuenta con esos datos, cada lista se suma a todas las rutas. El peso que
-más se repite son las clases de Tailwind de los componentes de servidor
-(34–42 %). Ninguna fila sola domina: el payload se reparte en ~300 filas.
+The quick actions context travels on every Personal route. In the test
+account it carries 19 categories (5.6 kB) and 3 accounts (1.2 kB), with no
+goals, debts, receivables, pending payments or active recurring incomes. In
+an account with that data, each list is added to every route. The weight
+that repeats most is the Tailwind classes of the server components
+(34–42 %). No single row dominates: the payload is spread over ~300 rows.
 
-### Después
+### After
 
-Medido el 2026-11-26 en local, con los mismos scripts. El control es un
-worktree de `master` (`de555fb`) servido a la vez en otro puerto, con las
-corridas intercaladas. Lighthouse no manda la cookie `tesoro-viewport`, así
-que cada corrida es una primera visita. El render en la carga sí la lleva,
-como una visita de vuelta.
+Measured on 2026-11-26 locally, with the same scripts. The control is a
+`master` worktree (`de555fb`) served at the same time on another port, with
+the runs interleaved. Lighthouse doesn't send the `tesoro-viewport` cookie,
+so each run is a first visit. The render on load does carry it, like a
+returning visit.
 
-**Lighthouse móvil en el Preview** de la rama: Performance **57**. Lo midió
-a mano el dueño del proyecto con `lighthouse.mjs`, y aquí solo se anota esa
-cifra.
+**Mobile Lighthouse on the branch's Preview**: Performance **57**. The
+project owner measured it by hand with `lighthouse.mjs`, and only that
+figure is noted here.
 
-**Lighthouse móvil local** (mediana de 3, intercalado, `benchmarkIndex`
-1.558–1.778 en todas las corridas)
+**Local mobile Lighthouse** (median of 3, interleaved, `benchmarkIndex`
+1,558–1,778 in every run)
 
-| Ruta                               | Rama                          | Control (`master`)            |
+| Route                              | Branch                        | Control (`master`)            |
 | ---------------------------------- | ----------------------------- | ----------------------------- |
-| `/dashboard/personal`              | 52 · 5,9 s · 1.084 ms · 0,000 | 53 · 5,8 s · 1.099 ms · 0,000 |
-| `/dashboard/personal/transactions` | 60 · 4,8 s · 889 ms · 0,000   | 55 · 4,8 s · 1.541 ms · 0,000 |
-| `/dashboard/personal/reports`      | 50 · 6,0 s · 1.348 ms · 0,002 | 53 · 5,9 s · 952 ms · 0,002   |
+| `/dashboard/personal`              | 52 · 5.9 s · 1,084 ms · 0.000 | 53 · 5.8 s · 1,099 ms · 0.000 |
+| `/dashboard/personal/transactions` | 60 · 4.8 s · 889 ms · 0.000   | 55 · 4.8 s · 1,541 ms · 0.000 |
+| `/dashboard/personal/reports`      | 50 · 6.0 s · 1,348 ms · 0.002 | 53 · 5.9 s · 952 ms · 0.002   |
 
-Performance · LCP · TBT · CLS. Entre corridas de la misma versión, el TBT
-varía ±500 ms. En Reportes, con 5 corridas intercaladas, las medianas
-quedan en 1.298 ms (rama) y 1.331 ms (`master`): sin diferencia. Con la
-cookie `tesoro-viewport=mobile` (visita de vuelta), Movimientos baja a
-767–844 ms. **No se cumple** la meta de 90 / 2,5 s / 200 ms: el LCP no
-depende del render del cliente (ver "LCP").
+Performance · LCP · TBT · CLS. Between runs of the same version, TBT varies
+±500 ms. On Reports, with 5 interleaved runs, the medians land at 1,298 ms
+(branch) and 1,331 ms (`master`): no difference. With the
+`tesoro-viewport=mobile` cookie (returning visit), Movements drops to
+767–844 ms. The 90 / 2.5 s / 200 ms goal is **not met**: the LCP doesn't
+depend on client render (see "LCP").
 
-**Render en la carga** (CPU 4×, con cookie de viewport, `master` → rama)
+**Render on load** (4× CPU, with the viewport cookie, `master` → branch)
 
-| Ruta                               | Pantalla  | Render total     | Componentes   | Commit más largo |
-| ---------------------------------- | --------- | ---------------- | ------------- | ---------------- |
-| `/dashboard/personal`              | 412 × 823 | 1.792 → 1.695 ms | 1.289 → 1.287 | 386 → 368 ms     |
-| `/dashboard/personal`              | 1440×900  | 2.132 → 1.535 ms | 1.837 → 1.953 | 508 → 238 ms     |
-| `/dashboard/personal/transactions` | 412 × 823 | 1.807 → 1.587 ms | 2.307 → 1.695 | 813 → 656 ms     |
-| `/dashboard/personal/transactions` | 1440×900  | 1.694 → 1.525 ms | 2.182 → 1.598 | 797 → 778 ms     |
-| `/dashboard/personal/reports`      | 412 × 823 | 2.606 → 2.437 ms | 2.211 → 1.847 | 560 → 549 ms     |
-| `/dashboard/personal/reports`      | 1440×900  | 2.341 → 2.069 ms | 3.135 → 2.865 | 400 → 283 ms     |
+| Route                              | Screen    | Total render     | Components    | Longest commit |
+| ---------------------------------- | --------- | ---------------- | ------------- | -------------- |
+| `/dashboard/personal`              | 412 × 823 | 1,792 → 1,695 ms | 1,289 → 1,287 | 386 → 368 ms   |
+| `/dashboard/personal`              | 1440×900  | 2,132 → 1,535 ms | 1,837 → 1,953 | 508 → 238 ms   |
+| `/dashboard/personal/transactions` | 412 × 823 | 1,807 → 1,587 ms | 2,307 → 1,695 | 813 → 656 ms   |
+| `/dashboard/personal/transactions` | 1440×900  | 1,694 → 1,525 ms | 2,182 → 1,598 | 797 → 778 ms   |
+| `/dashboard/personal/reports`      | 412 × 823 | 2,606 → 2,437 ms | 2,211 → 1,847 | 560 → 549 ms   |
+| `/dashboard/personal/reports`      | 1440×900  | 2,341 → 2,069 ms | 3,135 → 2,865 | 400 → 283 ms   |
 
-El CLS queda igual en todas (≤ 0,003).
+CLS stays the same on all of them (≤ 0.003).
 
-**Profiler** (sin limitar la CPU, `master` → rama)
+**Profiler** (without CPU throttling, `master` → branch)
 
-| Interacción                    | Commit más largo | Componentes en total |
-| ------------------------------ | ---------------- | -------------------- |
-| Buscar en Movimientos          | 47,8 → 30,4 ms   | 1.590 → 1.080        |
-| Cambiar de mes en Reportes     | 17,1 → 16,4 ms   | 4.138 → 3.638        |
-| Abrir el diálogo de movimiento | 35,1 → 29,2 ms   | 298 → 295            |
+| Interaction              | Longest commit | Total components |
+| ------------------------ | -------------- | ---------------- |
+| Search in Movements      | 47.8 → 30.4 ms | 1,590 → 1,080    |
+| Change month in Reports  | 17.1 → 16.4 ms | 4,138 → 3,638    |
+| Open the movement dialog | 35.1 → 29.2 ms | 298 → 295        |
 
-Ningún commit pasa de 200 ms. Al cambiar de mes, casi todo son los ~25
-fotogramas de la animación de Recharts, de ~136 componentes cada uno. Por
-eso el total varía entre 3.600 y 4.050 en las dos versiones.
+No commit goes over 200 ms. When changing month, almost everything is the
+~25 frames of Recharts' animation, of ~136 components each. That's why the
+total varies between 3,600 and 4,050 in both versions.
 
-**JS inicial por ruta** (`<script>` del HTML, `master` → rama)
+**Initial JS per route** (the HTML's `<script>`, `master` → branch)
 
-| Ruta                                   | JS               |
+| Route                                  | JS               |
 | -------------------------------------- | ---------------- |
-| `/dashboard/personal`                  | 1.354 → 1.356 kB |
-| `/dashboard/personal/transactions`     | 1.503 → 1.495 kB |
-| `/dashboard/personal/reports`          | 1.428 → 1.415 kB |
-| `/dashboard/personal/debts`            | 1.774 → 1.578 kB |
-| `/dashboard/personal/goals`            | 1.559 → 1.416 kB |
-| `/dashboard/personal/recurring`        | 1.436 → 1.417 kB |
-| `/dashboard/personal/recurring-income` | 1.567 → 1.422 kB |
+| `/dashboard/personal`                  | 1,354 → 1,356 kB |
+| `/dashboard/personal/transactions`     | 1,503 → 1,495 kB |
+| `/dashboard/personal/reports`          | 1,428 → 1,415 kB |
+| `/dashboard/personal/debts`            | 1,774 → 1,578 kB |
+| `/dashboard/personal/goals`            | 1,559 → 1,416 kB |
+| `/dashboard/personal/recurring`        | 1,436 → 1,417 kB |
+| `/dashboard/personal/recurring-income` | 1,567 → 1,422 kB |
 
-En Gastos fijos casi no baja: lo pesado de su Sheet (historial y diálogo de
-pago) ya lo trae la lista de próximos pagos de la misma página. En
-`/dashboard/personal`, Turbopack ahora reparte los módulos de la tarjeta de
-presupuestos en dos chunks (uno para `loading.tsx` y otro para
-`page.tsx`); el código de los Sheets no entra.
+Recurring expenses barely drops: the heavy part of its Sheet (history and
+payment dialog) is already brought in by the same page's upcoming payments
+list. On `/dashboard/personal`, Turbopack now splits the budgets card's
+modules into two chunks (one for `loading.tsx` and another for `page.tsx`);
+the Sheets' code doesn't come in.
 
-**Payload RSC.** En la cuenta de pruebas queda igual (204,6 frente a
-204,3 kB): no tiene nada de lo que dejó de viajar en el layout. Con una
-deuda, un cobro, una meta, un gasto fijo y un ingreso fijo temporales
-(borrados después), `/dashboard/personal` pasa de 212,7 a 210,7 kB, y
-Movimientos y Reportes bajan lo mismo (−1,8 y −1,9 kB). En una cuenta
-real, cada lista se ahorra en todas las rutas de Personal.
+**RSC payload.** In the test account it stays the same (204.6 against
+204.3 kB): it has none of what stopped traveling in the layout. With a
+temporary debt, receivable, goal, recurring expense and recurring income
+(deleted afterwards), `/dashboard/personal` goes from 212.7 to 210.7 kB, and
+Movements and Reports drop the same (−1.8 and −1.9 kB). In a real account,
+each list is saved on every Personal route.
 
 ### LCP
 
-El LCP es la cifra de los KPI (`summary-kpis` y `reports-kpis`). En una
-cifra de texto, la "Render Delay" de Lighthouse cuenta todo lo que pasa
-después del TTFB, también la espera del chunk de streaming. Medido en
-local (`stream-timing.mjs` y `reveal-timing.mjs`, CPU 4×):
+The LCP is the KPIs' figure (`summary-kpis` and `reports-kpis`). For a text
+figure, Lighthouse's "Render Delay" counts everything that happens after the
+TTFB, including the wait for the streaming chunk. Measured locally
+(`stream-timing.mjs` and `reveal-timing.mjs`, 4× CPU):
 
-1. **Llegada.** El HTML de la cifra llega 0,5–0,9 s después del primer
-   byte, por la cadena auth → espacio → consultas del servidor.
-2. **Revelado.** De la llegada a que React lo muestra pasan 0,1–1,1 s.
-   React 19 agrupa los revelados del streaming (`$RC` espera a
-   `$RT + 300 ms`) y la cifra está anidada en dos `Suspense` (preferencias
-   del layout y la página).
-3. **Pintura.** Del revelado a la pintura pasan 0,3–0,7 s, casi siempre sin
-   tareas largas en medio. Una carga gasta 1,1–1,8 s en recalcular estilos
-   (~1 ms por elemento a 4×). Según `SelectorStats`, el matching de
-   selectores es solo ~240 ms; el resto es el cálculo de estilos
-   (propiedades custom de Tailwind 4 y del tema).
+1. **Arrival.** The figure's HTML arrives 0.5–0.9 s after the first byte,
+   because of the auth → workspace → server queries chain.
+2. **Reveal.** From arrival until React shows it takes 0.1–1.1 s. React 19
+   batches streaming reveals (`$RC` waits for `$RT + 300 ms`) and the figure
+   is nested in two `Suspense` boundaries (the layout's preferences and the
+   page).
+3. **Paint.** From reveal to paint takes 0.3–0.7 s, almost always without
+   long tasks in between. A load spends 1.1–1.8 s recalculating styles
+   (~1 ms per element at 4×). According to `SelectorStats`, selector
+   matching is only ~240 ms; the rest is style calculation (Tailwind 4's
+   and the theme's custom properties).
 
-Se probó y se revirtió, sin cambio medible:
+Tried and reverted, without measurable change:
 
-- Pasar las preferencias del layout como promesa, para no esperar al perfil
-  antes de la página. La cifra sigue llegando a ~500 ms: las dos cadenas
-  empiezan con la autenticación.
-- Dar sujeto al `:has()` del primario por espacio
-  (`[data-workspace-root]:has(…)`). El costo de estilos no se movió.
-- `content-visibility: auto` en lo que va bajo los KPI (prototipo inyectado).
+- Passing the layout's preferences as a promise, so as not to wait for the
+  profile before the page. The figure still arrives at ~500 ms: both chains
+  start with authentication.
+- Giving a subject to the per-workspace primary's `:has()`
+  (`[data-workspace-root]:has(…)`). The style cost didn't move.
+- `content-visibility: auto` on what goes below the KPIs (injected
+  prototype).
 
-Pasar al servidor las filas de tabla (`ui/table.tsx` sin `"use client"`) y
-los ítems de recomendación también se revirtió: bajaban la hidratación, pero
-subían el payload RSC de `/dashboard/personal` entre 3,4 y 5,9 kB.
+Moving table rows (`ui/table.tsx` without `"use client"`) and
+recommendation items to the server was also reverted: they lowered
+hydration, but raised `/dashboard/personal`'s RSC payload by 3.4 to 5.9 kB.
 
-### Lo aplicado
+### What was applied
 
-- **Shell por tamaño de pantalla.** La cookie `tesoro-viewport` (la escribe
-  el cliente y la lee el layout) dice si montar la columna del aside o la
-  barra inferior, la hoja de accesos rápidos y los botones en línea de
-  `RowActions`. Sin cookie (primera visita) se montan las dos variantes,
-  como antes, hasta que la pantalla cruce los 768 px.
-- **Datos de los accesos rápidos bajo demanda.** Metas, deudas, cobros,
-  gastos fijos sin pagar e ingresos fijos ya no viajan en el layout. Se
-  piden con `GET /api/quick-actions/form-data` al abrir el formulario o al
-  pasar por su disparador. Es un Route Handler y no una server action,
-  porque una action re-renderiza el router y se encola con las demás.
-- **Montaje al abrir.** Los diálogos de los accesos rápidos, la hoja de
-  atajos y los diálogos de cada fila de Movimientos se montan la primera vez
-  que se abren (`useOpenedOnce`).
-- **Tutoriales.** Los textos de los pasos (`config/tutorial-steps.ts`) se
-  descargan con driver.js, y el arranque automático observa el DOM después
-  de `load` y en idle.
-- **Sheets diferidos.** Deuda, Meta, Gasto fijo e Ingreso fijo dejan la
-  cabecera y el estado en el Sheet y difieren el cuerpo (`…-sheet-body.tsx`).
+- **Shell by screen size.** The `tesoro-viewport` cookie (the client writes
+  it and the layout reads it) says whether to mount the aside's column or
+  the bottom bar, the quick actions sheet and `RowActions`' inline buttons.
+  Without a cookie (first visit) both variants mount, as before, until the
+  screen crosses 768 px.
+- **Quick actions data on demand.** Goals, debts, receivables, unpaid
+  recurring expenses and recurring incomes no longer travel in the layout.
+  They're requested with `GET /api/quick-actions/form-data` when the form
+  opens or when hovering its trigger. It's a Route Handler and not a server
+  action, because an action re-renders the router and queues up with the
+  others.
+- **Mount on open.** The quick actions' dialogs, the shortcuts sheet and
+  each Movements row's dialogs mount the first time they open
+  (`useOpenedOnce`).
+- **Tutorials.** The steps' texts (`config/tutorial-steps.ts`) are
+  downloaded with driver.js, and the automatic start watches the DOM after
+  `load` and on idle.
+- **Deferred Sheets.** Debt, Goal, Recurring expense and Recurring income
+  keep the header and state in the Sheet and defer the body
+  (`…-sheet-body.tsx`).
 
-### Pendiente
+### Pending
 
-La meta de Lighthouse ≥ 90 queda fuera de lo que se puede hacer en render e
-hidratación. Si se retoma, va en un spec propio, con estas palancas por
-orden:
+The Lighthouse ≥ 90 goal is beyond what can be done in render and
+hydration. If it's picked up again, it goes in a spec of its own, with these
+levers in order:
 
-- **LCP:** que la cifra de los KPI llegue en el primer chunk. Para eso,
-  traer los datos del Resumen y de Reportes en una sola ida a la base (el
-  id del espacio Personal desde la sesión y una RPC de KPI), o cachearlos
-  por usuario con invalidación por tag. Esto último choca con la regla de
-  56a de no cachear datos de usuario entre requests.
+- **LCP:** have the KPIs' figure arrive in the first chunk. For that, fetch
+  Summary's and Reports' data in a single round trip to the database (the
+  Personal workspace id from the session and a KPI RPC), or cache it per
+  user with tag invalidation. The latter clashes with 56a's rule of not
+  caching user data across requests.
 - **TBT:**
-  - pintar las gráficas como SVG estático y montar Recharts al interactuar
-    (unos 1,5 s a 4× en Resumen y Reportes);
-  - menos componentes cliente en el shell (aside, header y proveedores);
-  - revisar el costo de estilos de Tailwind 4 (1,1–1,8 s por carga a 4×).
-- **Meta:** para un dashboard con sesión, usar como criterio principal las
-  métricas de campo (LCP e INP p75, Speed Insights de 56c), con Lighthouse
-  como guía.
+  - paint charts as static SVG and mount Recharts on interaction (about
+    1.5 s at 4× on Summary and Reports);
+  - fewer client components in the shell (aside, header and providers);
+  - review Tailwind 4's style cost (1.1–1.8 s per load at 4×).
+- **Goal:** for a signed-in dashboard, use field metrics as the main
+  criterion (p75 LCP and INP, 56c's Speed Insights), with Lighthouse as a
+  guide.

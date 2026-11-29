@@ -186,17 +186,17 @@ buy_me_a_coffee: iangelmanuel
 
 ## Criterios de aceptación
 
-- [ ] El run de CI del PR y el de `master` tras el merge terminan en verde con los seis jobs: `quality (check)`, `quality (eslint)`, `quality (prettier:check)`, `quality (test)`, `audit` y `build` (ninguno saltado). _(Pendiente: se confirma en el run del PR y en `master` tras el merge.)_
+- [x] El run de CI del PR y el de `master` tras el merge terminan en verde con los seis jobs: `quality (check)`, `quality (eslint)`, `quality (prettier:check)`, `quality (test)`, `audit` y `build` (ninguno saltado). _(PR #99 y run `46246855247` de `master` tras el merge: los seis jobs en `success`, ninguno saltado.)_
 - [x] El log de `audit` no tiene `Path Validation Error` y ningún job muestra el aviso de Node 20 deprecado. _(Run del PR #99: logs y anotaciones sin `Path Validation Error` ni aviso de Node 20.)_
 - [x] Las tres actions van fijadas por SHA de 40 caracteres con su tag en el comentario: `actions/checkout` v7.0.1, `pnpm/action-setup` v6.1.1 y `actions/setup-node` v7.1.0. _(SHA tomados de los PR #91–#93 y comprobados contra los tags; el de `pnpm/action-setup` es el commit del tag anotado.)_
 - [x] El workflow se puede correr a mano desde Actions (`workflow_dispatch`).
 - [x] El README en GitHub abre con el video demo reproducible inline y, debajo, el póster enlazado a `/#demo`. _(URL `user-attachments` pegada; el póster enlazado a `/#demo` queda debajo.)_
-- [ ] El README tiene, en este orden, las secciones de §2, el badge de CI en verde y el badge de versión en `1.0.0`. _(Secciones y badge de versión listos; el badge de CI sale en verde cuando corra el workflow.)_
+- [x] El README tiene, en este orden, las secciones de §2, el badge de CI en verde y el badge de versión en `1.0.0`. _(Secciones y badge de versión listos; el badge de CI dice "passing" en `master`.)_
 - [x] La sección `## Recognition` contiene exactamente el badge de XERJ Corpus Hub dado, y la imagen carga.
 - [x] El botón de Buy Me a Coffee del README carga y abre `https://buymeacoffee.com/iangelmanuel`.
 - [x] El README no dice `main` ni `0.5.0`, y todo enlace relativo apunta a un archivo que existe.
 - [x] `docs/instalacion.md` existe y contiene todo lo de Supabase, OAuth y variables que salió del README.
-- [ ] El repo muestra el botón **Sponsor** con Buy Me a Coffee (`.github/FUNDING.yml`). _(Pendiente: GitHub lee `FUNDING.yml` de la rama por defecto; aparece tras el merge.)_
+- [x] El repo muestra el botón **Sponsor** con Buy Me a Coffee (`.github/FUNDING.yml`). _(`FUNDING.yml` en `master`; el repo expone el enlace de Buy Me a Coffee en `fundingLinks`.)_
 - [x] El pie de la landing, de los legales y de `/mcp` muestra "Invítame un café", que abre `SITE.support.buyMeACoffee` en otra pestaña, con foco visible y 44 px de área táctil, sin violaciones de CSP en la consola. _(Revisado con `pnpm start` y Playwright en escritorio y móvil, tema claro.)_
 - [x] El `sameAs` del JSON-LD no incluye Buy Me a Coffee.
 - [x] `package.json` y `SITE.info.version` dicen `1.0.0`; `CHANGELOG.md` tiene `[1.0.0]`; `SECURITY.md` soporta `1.0.x`; `CLAUDE.md` dice v1.0.0.

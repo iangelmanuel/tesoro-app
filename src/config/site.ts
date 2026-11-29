@@ -60,6 +60,12 @@ export const SITE = {
     website: "https://angeldm.dev"
   },
 
+  // Apoyo al proyecto (README, FUNDING.yml y pie de la landing). No va en
+  // `social`: ese objeto alimenta el `sameAs` del JSON-LD
+  support: {
+    buyMeACoffee: "https://buymeacoffee.com/iangelmanuel"
+  },
+
   // Espacios Personal y Empresa: el de por defecto y cómo se presentan
   workspaces: {
     default: "personal",

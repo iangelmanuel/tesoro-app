@@ -44,6 +44,7 @@ pnpm eslint           # lint (eslint:fix to fix)
 pnpm prettier         # format (prettier:check only checks)
 pnpm next typegen     # regenerates the typedRoutes types (before `check`)
 pnpm test             # Vitest: pure-logic tests (test:watch for watch mode)
+pnpm e2e              # Playwright end-to-end tests (e2e:ui for UI mode)
 pnpm brand:assets     # regenerates PNGs, favicon and the exports' logo/fonts (assets/)
 ```
 
@@ -115,8 +116,24 @@ Tests (SPEC 54): Vitest, pure logic only, in `*.test.ts` next to the module
 (`vitest.config.mts`, `node` environment; `server-only` is swapped for a
 stub). Before moving or changing a calculation, a characterization test pins
 what it does today. CI (`.github/workflows/ci.yml`) runs `check`, `eslint`,
-`prettier:check` and `test`, the `audit` job, and then `build` with
-`pnpm install --frozen-lockfile`. That's why the lockfile must always be in
+`prettier:check` and `test`, the `audit` job, and then `build` and `e2e`
+with `pnpm install --frozen-lockfile`.
+
+End-to-end tests (SPEC 60): Playwright in `e2e/` (`playwright.config.ts`,
+projects `desktop` and `mobile`), against the production build and a
+**local** Supabase, never the remote one. Each test signs up its own user
+(`e2e/helpers/session.ts`) and fails on console errors, CSP violations or
+error monitoring requests (`e2e/fixtures.ts`). Locators by role and
+accessible name. `supabase/seed.sql` replicates production's table grants
+locally (a new user table joins it). The `e2e` CI job runs `supabase start`
+on the runner and builds with its local URL and publishable key. Locally:
+
+````bash
+supabase start
+eval "$(supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY)=')"
+NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY" pnpm build
+pnpm e2e
+``` That's why the lockfile must always be in
 sync with `package.json`.
 
 ## Architecture
@@ -220,6 +237,16 @@ file. Queries and services carry `import "server-only"`.
     (`client_id`): that token is only valid on `/api/mcp`.
   - The details of each audit round live outside the repo
     (`~/security-audit-skill/tesoro-app/run-N/`); the repo is public.
+  - Sentry (SPEC 60), errors only and only in Vercel's production with
+    `NEXT_PUBLIC_SENTRY_DSN` (`src/libs/sentry/options.ts`,
+    `instrumentation.ts`, `instrumentation-client.ts`,
+    `app/global-error.tsx`): no tracing, Replay or session pings, minimal
+    `dataCollection`, and `scrubSentryEvent` / `scrubSentryBreadcrumb`
+    (`src/libs/sentry/scrub.ts`, with tests) strip user data before sending.
+    Events go through the same-origin tunnel `/monitoring` (skipped by
+    `proxy.ts`, blocked in `robots.ts`). Vercel Web Analytics only in
+    `app/(public)/layout.tsx`, with `normalizeVitalsUrl`. Data attached to an
+    error goes through the scrubber's key list.
 - `app/` only holds routes. The rest of the code lives in `src/` (alias
   `@/*` → `./src/*`). Global styles in `src/styles/globals.css` (Tailwind 4,
   loaded via `@tailwindcss/turbopack` in `next.config.ts`).
@@ -364,7 +391,9 @@ file. Queries and services carry `import "server-only"`.
   `node_modules/next/dist/docs/`.
 - `NEXT_PUBLIC_SITE_URL` sets the base URL (canonical/OG/sitemap). Variables
   in `.env.example`. Supabase uses `NEXT_PUBLIC_SUPABASE_URL` and
-  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Sentry uses `NEXT_PUBLIC_SENTRY_DSN` and,
+  at build time, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT`:
+  values only in Vercel, never in the repo.
 
 ## Supabase
 
@@ -440,3 +469,4 @@ file. Queries and services carry `import "server-only"`.
 - When bumping the version, update `package.json`, `SITE.info.version`,
   `CHANGELOG.md` and the table in `SECURITY.md`.
 - The documentation style follows the sibling project `../angel-website`.
+````

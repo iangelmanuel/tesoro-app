@@ -98,13 +98,17 @@ The app runs at `http://localhost:3000`.
 | `pnpm prettier:check` | Check formatting without writing    |
 | `pnpm test`           | Pure-logic tests with Vitest        |
 | `pnpm test:watch`     | Vitest in watch mode                |
+| `pnpm e2e`            | End-to-end tests with Playwright    |
+| `pnpm e2e:ui`         | Playwright in UI mode               |
 
 Migrations, Supabase Auth settings and the OAuth providers (Google and
-GitHub) are in [docs/installation.md](docs/installation.md).
+GitHub) are in [docs/installation.md](docs/installation.md), along with how
+to run the end-to-end tests against a local Supabase.
 
 CI (`.github/workflows/ci.yml`) runs `check`, `eslint`, `prettier:check` and
-`test` in parallel, the `audit` job (production dependencies) and then the
-build, on every push and PR to `main`.
+`test` in parallel, the `audit` job (production dependencies), then the
+build and the `e2e` job (Playwright against a local Supabase on the runner),
+on every push and PR to `main`.
 
 ## Structure
 
@@ -116,10 +120,12 @@ app/                      Routes (App Router) and metadata files
 ├── auth/callback/        OAuth callback
 ├── dashboard/            Layout with aside, /personal/..., /business/... and account
 ├── oauth/consent/        Consent screen for AI agents
+├── global-error.tsx      Error screen when the root layout fails
 ├── layout.tsx            Global metadata, viewport and JSON-LD
 ├── manifest.ts           manifest.webmanifest
 ├── robots.ts             robots.txt
 └── sitemap.ts            sitemap.xml
+instrumentation*.ts       Sentry on the server and in the browser (production only)
 proxy.ts                  Refreshes the session and protects /dashboard/*
 src/
 ├── components/
@@ -134,7 +140,8 @@ src/
 ├── libs/                 SEO, Supabase, dates, amounts and pure utilities
 ├── types/database.ts     Generated database types
 └── styles/globals.css    Tailwind, theme tokens and per-workspace primaries
-supabase/                 config.toml, migrations and pgTAP tests (tests/)
+supabase/                 config.toml, migrations, pgTAP tests (tests/) and local seed
+e2e/                      Playwright end-to-end tests
 .github/                  CI, Dependabot and issue and PR templates
 docs/                     Product, UI and architecture documentation
 specs/                    Implementation specs
@@ -172,8 +179,8 @@ specs/                    Implementation specs
 - [x] MCP server for AI agents
 - [x] Security audit and hardening (headers, rate limiting)
 - [x] 1.0.0 launch
-- [ ] End-to-end tests in CI
-- [ ] Error monitoring and analytics
+- [x] End-to-end tests in CI
+- [x] Error monitoring and analytics
 - [ ] Email: password reset, email confirmation and email change
 - [ ] Unified filters and mobile visual review
 - [ ] Internationalization (i18n) of the interface

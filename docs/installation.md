@@ -15,6 +15,9 @@ Copy `.env.example` to `.env.local` and fill in the Supabase keys.
 | `NEXT_PUBLIC_SUPABASE_URL`             | Supabase project URL                              |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (protected by RLS)       |
 | `SUPABASE_AUTH_EXTERNAL_*`             | OAuth credentials for the local stack (CLI only)  |
+| `NEXT_PUBLIC_SENTRY_DSN`               | Sentry project to send errors to (optional)       |
+| `SENTRY_AUTH_TOKEN`                    | Uploads the source maps at build time (optional)  |
+| `SENTRY_ORG`, `SENTRY_PROJECT`         | Sentry organization and project (optional)        |
 
 - `NEXT_PUBLIC_SITE_URL` is `http://localhost:3000` in development and the
   production URL in the deployment.
@@ -23,6 +26,11 @@ Copy `.env.example` to `.env.local` and fill in the Supabase keys.
   `supabase start` prints locally.
 - `SUPABASE_AUTH_EXTERNAL_*` are only read by the CLI (from `supabase/.env`
   or the environment). They never carry the `NEXT_PUBLIC_` prefix.
+
+- The Sentry variables only go in the deployment (Vercel, Production). Sentry
+  only runs there: without them, or outside Vercel's production, nothing is
+  sent and the build uploads no source maps. See
+  [`security.md`](security.md#error-monitoring-and-analytics).
 
 Never put the `service_role` key or the secret key in `.env.local` or in
 `NEXT_PUBLIC_*` variables: the app only uses the publishable key.
@@ -73,6 +81,42 @@ and the publishable key that `supabase start` prints in your `.env.local`.
 The Supabase dashboard checklist for production is in
 [`security.md`](security.md#dashboard-checklist).
 
+## End-to-end tests
+
+Playwright (`playwright.config.ts`, tests in `e2e/`) runs the production
+build against a **local** Supabase, in two projects: `desktop` (1280 × 800)
+and `mobile` (Pixel 7). Each test signs up its own user, so they never touch
+the remote project. You need Docker.
+
+```bash
+supabase start                      # local stack; runs supabase/seed.sql
+pnpm exec playwright install chromium
+```
+
+Build and start the app with the local URL and publishable key inline, so
+`.env.local` (which usually points at the remote project) isn't used:
+
+```bash
+eval "$(supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY)=')"
+export NEXT_PUBLIC_SUPABASE_URL="$API_URL"   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY"   NEXT_PUBLIC_SITE_URL=http://localhost:3000
+pnpm build
+pnpm e2e        # starts `pnpm start` itself, or reuses a running server
+pnpm e2e:ui     # Playwright's UI mode
+```
+
+- `supabase/seed.sql` replicates production's table grants, which new local
+  images no longer give. `supabase start` and `supabase db reset` apply it;
+  on a stack that's already running, apply it with
+  `docker exec -i supabase_db_tesoro-app psql -U postgres -d postgres < supabase/seed.sql`
+  (`supabase db query` only runs one statement).
+- The tests only need the database, Auth, REST and Storage. To save RAM:
+  `supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,mailpit`.
+- Besides each flow, every test fails on console errors, CSP violations or
+  requests to the error monitoring (`e2e/fixtures.ts`).
+- On failure, the report and the traces are in `playwright-report/` and
+  `test-results/` (`pnpm exec playwright show-trace <trace.zip>`). In CI,
+  the `e2e` job uploads them as an artifact.
+
 ## OAuth providers (optional)
 
 Without them, email and password sign-up works the same.
@@ -94,5 +138,5 @@ Without them, email and password sign-up works the same.
 
 On your own fork, it's worth marking the CI checks on `main` as required
 in GitHub's **Settings → Branches**: `quality (check)`, `quality (eslint)`,
-`quality (prettier:check)`, `quality (test)`, `audit` and `build`. It isn't
+`quality (prettier:check)`, `quality (test)`, `audit`, `build` and `e2e`. It isn't
 automated from the repo.

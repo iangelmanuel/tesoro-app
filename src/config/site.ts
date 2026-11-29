@@ -226,7 +226,7 @@ export const SITE = {
     {
       slug: "privacy",
       title: "Política de Privacidad",
-      updatedAt: "2026-11-27"
+      updatedAt: "2026-11-29"
     },
     {
       slug: "terms",

@@ -11,6 +11,9 @@ if (SENTRY_ENABLED) {
   Sentry.init({
     ...sentryOptions(),
     // Same origin: the server forwards the events to Sentry
-    tunnel: { path: SENTRY_TUNNEL_PATH }
+    tunnel: { path: SENTRY_TUNNEL_PATH },
+    // Errors only: no session pings on every page load (release health)
+    integrations: (defaults) =>
+      defaults.filter((integration) => integration.name !== "BrowserSession")
   })
 }

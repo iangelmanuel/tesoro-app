@@ -1,6 +1,6 @@
 # SPEC 59 — Lanzamiento 1.0.0: README, CI en verde y apoyo
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 24, SPEC 56c, SPEC 58
 > **Fecha:** 2026-11-29
 > **Objetivo:** Publicar Tesoro como 1.0.0 con un README ordenado que abre con el video demo, un CI que vuelve a salir en verde en `master` y en los PR, Buy Me a Coffee en README, repo y landing, y el tag y la Release de GitHub listos.
@@ -205,12 +205,12 @@ buy_me_a_coffee: iangelmanuel
 
 **Ampliación §8:**
 
-- [ ] `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `ROADMAP.md`, `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md`, todo `docs/` y las plantillas de `.github/` están en inglés, sin perder contenido técnico.
-- [ ] Los archivos de `docs/` tienen los nombres en inglés de la tabla de §8, renombrados con `git mv`.
-- [ ] En el repo vivo (fuera de `specs/` 01–60, `supabase/migrations/` y las entradas viejas del `CHANGELOG.md`) no queda ningún enlace a un nombre viejo de `docs/` ni a un ancla que ya no existe.
-- [ ] `CLAUDE.md` trae la regla de idioma de §8: repo en inglés, UI en español hasta i18n.
-- [ ] La UI no cambia: los textos visibles siguen en español.
-- [ ] `pnpm check`, `pnpm eslint`, `pnpm prettier:check`, `pnpm test` y `pnpm build` pasan tras la traducción.
+- [x] `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `ROADMAP.md`, `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md`, todo `docs/` y las plantillas de `.github/` están en inglés, sin perder contenido técnico. _(`ROADMAP.md` traducido en local: está git-ignorado.)_
+- [x] Los archivos de `docs/` tienen los nombres en inglés de la tabla de §8, renombrados con `git mv`.
+- [x] En el repo vivo (fuera de `specs/` 01–60, `supabase/migrations/` y las entradas viejas del `CHANGELOG.md`) no queda ningún enlace a un nombre viejo de `docs/` ni a un ancla que ya no existe. _(Verificado con un script de anclas sobre todos los `.md` vivos.)_
+- [x] `CLAUDE.md` trae la regla de idioma de §8: repo en inglés, UI en español hasta i18n.
+- [x] La UI no cambia: los textos visibles siguen en español. _(En `src/` solo cambiaron comentarios.)_
+- [x] `pnpm check`, `pnpm eslint`, `pnpm prettier:check`, `pnpm test` y `pnpm build` pasan tras la traducción. _(719 tests.)_
 
 ## Decisiones
 

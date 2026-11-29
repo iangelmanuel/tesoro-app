@@ -1,101 +1,103 @@
-# Servidor MCP
+# MCP server
 
-Guía técnica del servidor MCP de Tesoro ([SPEC 34](../specs/34-mcp-server-for-ai-agents.md)):
-cómo está armado, cómo probarlo y cómo agregar una tool. El comportamiento de
-producto está en [`product.md`](product.md#agentes-de-ia-mcp) y la guía para
-el usuario, en la página pública `/mcp`.
+Technical guide to Tesoro's MCP server ([SPEC 34](../specs/34-mcp-server-for-ai-agents.md)):
+how it's built, how to test it and how to add a tool. The product behavior is
+in [`product.md`](product.md#ai-agents-mcp) and the user guide, on the public
+`/mcp` page.
 
-## Arquitectura
+## Architecture
 
 ```text
-Agente (Claude, ChatGPT…)
-  │ 1. POST /api/mcp sin token → 401 + WWW-Authenticate
+Agent (Claude, ChatGPT…)
+  │ 1. POST /api/mcp without token → 401 + WWW-Authenticate
   │ 2. GET /.well-known/oauth-protected-resource/api/mcp → authorization_servers
-  │ 3. Registro dinámico, login y PKCE contra Supabase Auth (OAuth 2.1)
-  │    └─ /oauth/consent: el usuario autoriza y elige el acceso
-  │ 4. POST /api/mcp con Authorization: Bearer <token>
+  │ 3. Dynamic registration, login and PKCE against Supabase Auth (OAuth 2.1)
+  │    └─ /oauth/consent: the user authorizes and picks the access level
+  │ 4. POST /api/mcp with Authorization: Bearer <token>
   ▼
 app/api/mcp/route.ts
-  ├─ auth.ts          getClaims (firma JWKS, exp, client_id) + getUser (sesión viva)
-  ├─ rate-limit.ts    mcp_hit_rate_limit(): 120 llamadas por minuto
-  ├─ context.ts       acceso (mcp_connections), moneda, last_used_at
-  ├─ server.ts        McpServer sin estado; escrituras ocultas con acceso read
-  └─ catalog.ts       las tools (tools/read, tools/write)
+  ├─ auth.ts          getClaims (JWKS signature, exp, client_id) + getUser (live session)
+  ├─ consumeRateLimit (features/rate-limits/service.ts): 120 calls per minute
+  ├─ context.ts       access (mcp_connections), currency, last_used_at
+  ├─ server.ts        stateless McpServer; writes hidden with read access
+  └─ catalog.ts       the tools (tools/read, tools/write)
 ```
 
-- **OAuth.** Lo hace el servidor OAuth 2.1 de Supabase (beta). Tesoro solo
-  pone la pantalla de consentimiento (`app/oauth/consent/page.tsx`) y los
-  metadatos de descubrimiento (`app/.well-known/*`, armados en
-  `src/features/mcp/discovery.ts`). Los clientes se registran solos
-  (registro dinámico).
-- **Transporte.** Streamable HTTP sin estado con
-  `WebStandardStreamableHTTPServerTransport` y `enableJsonResponse`. Se crea
-  un `McpServer` por request. `GET` y `DELETE` responden 405.
-- **Identidad.** `auth.ts` crea un cliente de Supabase con la clave
-  publicable y el Bearer del agente: todo pasa por RLS como el usuario. Nunca
+- **OAuth.** Supabase's OAuth 2.1 server (beta) handles it. Tesoro only
+  provides the consent screen (`app/oauth/consent/page.tsx`) and the
+  discovery metadata (`app/.well-known/*`, built in
+  `src/features/mcp/discovery.ts`). Clients register themselves (dynamic
+  registration).
+- **Transport.** Stateless Streamable HTTP with
+  `WebStandardStreamableHTTPServerTransport` and `enableJsonResponse`. One
+  `McpServer` is created per request. `GET` and `DELETE` answer 405.
+- **Identity.** `auth.ts` creates a Supabase client with the publishable key
+  and the agent's Bearer: everything goes through RLS as the user. Never
   `service_role`.
-  - `getClaims` valida la firma (claves ES256 del proyecto) y exige el claim
-    `client_id`: un token de sesión del navegador recibe 401.
-  - `getUser(token)` confirma que la sesión sigue viva. Revocar un agente
-    (`revokeGrant`) borra su sesión y la siguiente llamada recibe 401.
-  - Una cuenta marcada para borrar recibe 403.
-- **Cliente por contexto.** La ruta corre todo dentro de
+  - `getClaims` validates the signature (the project's ES256 keys) and
+    requires the `client_id` claim: a browser session token gets 401.
+  - `getUser(token)` confirms the session is still alive. Revoking an agent
+    (`revokeGrant`) deletes its session and the next call gets 401.
+  - An account marked for deletion gets 403.
+- **Client by context.** The route runs everything inside
   `runWithSupabaseClient(ctx.supabase, …)` (`src/libs/supabase/server.ts`):
-  ahí `createClient()` devuelve el cliente del agente en vez de leer cookies.
-  Así las tools reusan las consultas de la UI (reportes, score,
-  presupuestos…) sin cambiarlas. Dentro **no** sirven las funciones que leen
-  la sesión con `auth.getUser()` sin token, como `getPersonalWorkspace`.
-- **Acceso.** `mcp_connections.access` (`read` o `write`) por agente. Sin
-  fila, se crea una con `read`. Con `read`, las tools de grupo `write`,
-  `manage` y `undo` se registran deshabilitadas (fuera de `tools/list`) y la
-  ruta responde el error de solo lectura si se llaman.
-- **Escrituras.** Usan los servicios que comparten las Server Actions
-  (`transactions/service.ts`, con sus mensajes en
+  there `createClient()` returns the agent's client instead of reading
+  cookies. That way the tools reuse the UI's queries (reports, score,
+  budgets…) without changing them. Functions that read the session with
+  `auth.getUser()` without a token, like `getPersonalWorkspace`, do **not**
+  work inside.
+- **Access.** `mcp_connections.access` (`read` or `write`) per agent.
+  Without a row, one is created with `read`. With `read`, the `write`,
+  `manage` and `undo` group tools are registered disabled (out of
+  `tools/list`) and the route answers the read-only error if they're called.
+- **Writes.** They use the services shared with the Server Actions
+  (`transactions/service.ts`, with its messages in
   `transactions/transaction-errors.ts`, `accounts/transfer-service.ts`,
-  `debts/entry-payment-service.ts` (pagos y abonos), `debts/entry-service.ts`
-  (editar, borrar y mover movimientos), `debts/receivable-service.ts`,
-  `goals/contribution-service.ts`,
-  `categories/service.ts` y los de crear y editar entidades de SPEC 44) y
-  los mismos prellenados del diálogo de movimiento
-  (`recurring-expenses/payment.ts`, `recurring-incomes/receipt.ts`), nunca tablas o RPC directo. Todo o nada:
-  se valida todo antes de escribir. La excepción es `import_statement`, que
-  inserta las filas ya validadas en bloque (un insert por tabla).
-- **Datos faltantes.** Si falta un dato obligatorio o es ambiguo, la tool no
-  escribe y responde `status: "needs_input"` (ver abajo).
-- **Log y revertir.** `operations.ts` guarda cada escritura en
-  `mcp_operations` y `mcp_operation_rows` (snapshot antes y después). La RPC
-  `undo_mcp_operation` restaura en una transacción y aborta si una fila
-  cambió después. Si una escritura falla a mitad, se guarda como `failed` y se
-  compensa con la misma RPC.
+  `debts/entry-payment-service.ts` (payments and extra payments),
+  `debts/entry-service.ts` (edit, delete and move entries),
+  `debts/receivable-service.ts`, `goals/contribution-service.ts`,
+  `categories/service.ts` and the create and edit services from SPEC 44)
+  and the same prefills as the movement dialog
+  (`recurring-expenses/payment.ts`, `recurring-incomes/receipt.ts`), never
+  tables or RPCs directly. All or nothing: everything is validated before
+  writing. The exception is `import_statement`, which inserts the already
+  validated rows in bulk (one insert per table).
+- **Missing data.** If a required value is missing or ambiguous, the tool
+  doesn't write and answers `status: "needs_input"` (see below).
+- **Log and undo.** `operations.ts` stores every write in `mcp_operations`
+  and `mcp_operation_rows` (before and after snapshot). The
+  `undo_mcp_operation` RPC restores in one transaction and aborts if a row
+  changed afterwards. If a write fails halfway, it's stored as `failed` and
+  compensated with the same RPC.
 
-## Extractos, pagos y datos faltantes
+## Statements, payments and missing data
 
-[SPEC 43](../specs/43-mcp-statements-payments-and-analysis.md) suma estas
+[SPEC 43](../specs/43-mcp-statements-payments-and-analysis.md) adds these
 tools:
 
-| Tool                       | Qué hace                                                       |
-| -------------------------- | -------------------------------------------------------------- |
-| `import_statement`         | Pone al día una cuenta con hasta 400 filas de un extracto      |
-| `record_debt_payment`      | Pago o abono extra a una tarjeta o un préstamo                 |
-| `collect_receivable`       | Cobro de Me deben, único o mensual (reparto de SPEC 39)        |
-| `update_debt_entry`        | Edita un movimiento de una deuda (reglas de SPEC 42)           |
-| `delete_debt_entry`        | Borra un movimiento de una deuda                               |
-| `pay_recurring_expense`    | Paga la ocurrencia más antigua sin pagar de un gasto fijo      |
-| `receive_recurring_income` | Recibe un ingreso fijo (reparto de SPEC 38)                    |
-| `record_goal_contribution` | Aporte (`in`) o retiro (`out`) de una meta                     |
-| `get_account_balance`      | Saldo de una cuenta a una fecha y diferencia para conciliar    |
-| `get_spending_breakdown`   | Totales por categoría y contraparte contra el periodo anterior |
-| `list_upcoming_payments`   | Lo que vence en los próximos N días y lo vencido, aparte       |
-| `get_recommendations`      | Recomendaciones activas y desglose del score por factor        |
+| Tool                       | What it does                                                                |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `import_statement`         | Brings an account up to date with up to 400 rows of a statement             |
+| `record_debt_payment`      | Payment or extra payment to a card or a loan                                |
+| `collect_receivable`       | Collects a receivable ("Me deben"), one-off or monthly (SPEC 39 allocation) |
+| `update_debt_entry`        | Edits a debt entry (SPEC 42 rules)                                          |
+| `delete_debt_entry`        | Deletes a debt entry                                                        |
+| `pay_recurring_expense`    | Pays the oldest unpaid occurrence of a recurring expense                    |
+| `receive_recurring_income` | Receives a recurring income (SPEC 38 allocation)                            |
+| `record_goal_contribution` | Contribution (`in`) or withdrawal (`out`) for a goal                        |
+| `get_account_balance`      | An account's balance on a date and the difference to reconcile              |
+| `get_spending_breakdown`   | Totals by category and counterparty against the previous period             |
+| `list_upcoming_payments`   | What's due in the next N days and what's overdue, separately                |
+| `get_recommendations`      | Active recommendations and the score breakdown by factor                    |
 
-Las de pagos, fijos y metas son solo de Personal. Todas las escrituras
-dejan su log y se revierten con `undo_operation`.
+Payments, recurring items and goals are Personal only. Every write leaves its
+log and is reverted with `undo_operation`.
 
 ### `needs_input`
 
-Lo devuelven las tools de escritura (y `get_account_balance`) cuando falta
-un dato obligatorio o es ambiguo: no se guarda nada y cada campo trae la
-pregunta para el usuario y sus opciones.
+Write tools (and `get_account_balance`) return it when a required value is
+missing or ambiguous: nothing is saved and each field brings the question for
+the user and its options. Questions and options are in Spanish, like the UI.
 
 ```json
 {
@@ -114,20 +116,21 @@ pregunta para el usuario y sus opciones.
 }
 ```
 
-- Cuenta y categoría van por id o por nombre (`account`, `category`). Un
-  nombre que coincide con varias, o con ninguna, se pregunta.
-- Sin cuenta: con una sola cuenta activa se usa esa; con varias se pregunta.
-  En pagos y fijos primero se usa la cuenta por defecto (SPEC 41).
-- Las piezas viven en `tools/shared.ts` (`needsInput`, `NEEDS_INPUT_HINT`) y
-  `tools/write/references.ts` (`resolveAccount`, `resolveCategory`).
+- Account and category go by id or by name (`account`, `category`). A name
+  that matches several, or none, is asked about.
+- Without an account: with a single active account that one is used; with
+  several, it's asked about. Payments and recurring items first use the
+  default account (SPEC 41).
+- The pieces live in `tools/shared.ts` (`needsInput`, `NEEDS_INPUT_HINT`)
+  and `tools/write/references.ts` (`resolveAccount`, `resolveCategory`).
 
-### Extracto bancario
+### Bank statement
 
-El agente lee el extracto (PDF, imagen o CSV) y envía filas: monto negativo
-sale de la cuenta, positivo entra; `transfer_account_id` lo vuelve traspaso
-con otra cuenta propia.
+The agent reads the statement (PDF, image or CSV) and sends rows: a negative
+amount leaves the account, a positive one enters it; `transfer_account_id`
+turns it into a transfer with another of the user's accounts.
 
-1. Vista previa (`dry_run` es `true` por defecto):
+1. Preview (`dry_run` is `true` by default):
 
    ```json
    {
@@ -142,79 +145,79 @@ con otra cuenta propia.
    }
    ```
 
-   Responde `ready`, `duplicates` (misma cuenta, tipo y monto a ±2 días,
-   contra lo registrado o contra otra fila anterior del extracto),
-   `needsInput`, `suggestions` (categoría del último movimiento con la misma
-   descripción en 180 días) y `reconciliation` (saldo antes y después contra
-   el extracto).
+   It answers `ready`, `duplicates` (same account, type and amount within
+   ±2 days, against what's recorded or against an earlier row of the
+   statement), `needsInput`, `suggestions` (the category of the last movement
+   with the same description in 180 days) and `reconciliation` (balance
+   before and after against the statement).
 
-2. Con `dry_run: false` crea todo en una sola operación. Los duplicados se
-   omiten salvo los índices de `include_rows`; una fila sin categoría usa la
-   sugerida.
+2. With `dry_run: false` it creates everything in a single operation.
+   Duplicates are skipped except the indexes in `include_rows`; a row without
+   a category uses the suggested one.
 
-El análisis vive en `tools/write/statement.ts`: la lógica pura (esquema de
-las filas, duplicados probables y conciliación) en `statement-rows.ts` y las
-lecturas en `statement-queries.ts`.
+The analysis lives in `tools/write/statement.ts`: the pure logic (row
+schema, probable duplicates and reconciliation) in `statement-rows.ts` and
+the reads in `statement-queries.ts`.
 
-### Pagar una deuda
+### Paying a debt
 
 ```json
 { "workspace_id": "…", "debt_id": "…", "amount": 350000 }
 ```
 
-Fecha de hoy, cuenta por defecto de la deuda y descripción "Pago {deuda} ·
-{mes}". Las tools de deuda guardan en el log la deuda, el abono, sus
-movimientos y sus asignaciones (`tools/write/debt-snapshots.ts`), en el
-orden que necesita `undo_mcp_operation`. Las asignaciones de cobros mensuales
-e ingresos fijos se restauran al final, por abono o por movimiento
-(migración `mcp_more_operation_tables`).
+Today's date, the debt's default account and the description "Pago {debt} ·
+{month}". Debt tools store the debt, the payment, its entries and its
+allocations in the log (`tools/write/debt-snapshots.ts`), in the order
+`undo_mcp_operation` needs. Allocations of monthly receivables and recurring
+incomes are restored at the end, per payment or per movement (migration
+`mcp_more_operation_tables`).
 
-## Crear y editar entidades
+## Creating and editing entities
 
-[SPEC 44](../specs/44-mcp-create-and-edit-entities.md) suma una tool por
-entidad y acción (grupo `manage`, "Crear y editar" en `/mcp`):
+[SPEC 44](../specs/44-mcp-create-and-edit-entities.md) adds one tool per
+entity and action (group `manage`, "Crear y editar" on `/mcp`):
 
-| Tool                                                    | Entidad                                | Espacio            |
-| ------------------------------------------------------- | -------------------------------------- | ------------------ |
-| `create_account` / `update_account`                     | Cuentas                                | Personal y Empresa |
-| `create_debt` / `update_debt`                           | Tarjetas y préstamos                   | Personal           |
-| `create_receivable` / `update_receivable`               | Me deben (único o mensual)             | Personal           |
-| `create_recurring_expense` / `update_recurring_expense` | Gastos fijos                           | Personal           |
-| `create_recurring_income` / `update_recurring_income`   | Ingresos fijos (SPEC 38)               | Personal           |
-| `create_goal` / `update_goal`                           | Metas de ahorro                        | Personal           |
-| `set_budget`                                            | Presupuesto de una categoría en un mes | Personal           |
+| Tool                                                    | Entity                           | Workspace            |
+| ------------------------------------------------------- | -------------------------------- | -------------------- |
+| `create_account` / `update_account`                     | Accounts                         | Personal and Empresa |
+| `create_debt` / `update_debt`                           | Cards and loans                  | Personal             |
+| `create_receivable` / `update_receivable`               | Receivables (one-off or monthly) | Personal             |
+| `create_recurring_expense` / `update_recurring_expense` | Recurring expenses               | Personal             |
+| `create_recurring_income` / `update_recurring_income`   | Recurring incomes (SPEC 38)      | Personal             |
+| `create_goal` / `update_goal`                           | Savings goals                    | Personal             |
+| `set_budget`                                            | A category's budget for a month  | Personal             |
 
-- **Mismas reglas que la UI.** Cada tool valida con el esquema Zod de su
-  feature y escribe con el servicio que usa la action:
-  `accounts/service.ts`, `debts/service.ts`,
-  `recurring-expenses/service.ts`, `recurring-incomes/service.ts`,
-  `goals/service.ts` y `budgets/service.ts`. Cada servicio devuelve `before`
-  y `after` para el log.
-- **Editar** solo cambia los campos enviados: la tool mezcla lo guardado con
-  lo enviado y valida la entidad completa. El tipo de una deuda y el tipo de
-  cobro de Me deben no cambian.
-- **`needs_input`** cuando falta un dato obligatorio, cuando un campo no
-  aplica al tipo (`closing_day` en un préstamo) o cuando un nombre de cuenta,
-  categoría o entidad es ambiguo. Cada frecuencia de un ingreso fijo pide sus
-  días.
-- **Duplicados.** Crear con el nombre (sin mayúsculas ni tildes) de otra
-  entidad activa del mismo tipo responde `needs_input` en
-  `confirm_duplicate`. Con `confirm_duplicate: true` se crea igual. En
-  cuentas el índice único `accounts_unique_name` no lo permite.
-- **Empresa.** Solo cuentas. Las demás entidades existen solo en Personal y
-  responden `PERSONAL_ONLY`.
-- **Revertir.** Cada create y update deja su fila en el log. Revertir un
-  create borra la entidad solo si nada la referencia. Si ya tiene
-  movimientos, traspasos, abonos, aportes, ajustes o fijos que la usan como
-  cuenta por defecto, `undo_mcp_operation` falla con el motivo y no borra nada
-  (`mcp_row_references` revisa las llaves foráneas). La operación sigue
-  `applied` y se puede revertir después. Revertir un update restaura solo los
-  campos de la entidad: los pagos no se tocan.
+- **Same rules as the UI.** Each tool validates with its feature's Zod schema
+  and writes with the service the action uses: `accounts/service.ts`,
+  `debts/service.ts`, `recurring-expenses/service.ts`,
+  `recurring-incomes/service.ts`, `goals/service.ts` and
+  `budgets/service.ts`. Each service returns `before` and `after` for the
+  log.
+- **Editing** only changes the fields sent: the tool merges what's stored
+  with what's sent and validates the whole entity. A debt's type and a
+  receivable's collection type don't change.
+- **`needs_input`** when a required value is missing, when a field doesn't
+  apply to the type (`closing_day` on a loan) or when an account, category or
+  entity name is ambiguous. Each frequency of a recurring income asks for its
+  days.
+- **Duplicates.** Creating with the name (ignoring case and accents) of
+  another active entity of the same type answers `needs_input` on
+  `confirm_duplicate`. With `confirm_duplicate: true` it's created anyway.
+  For accounts, the `accounts_unique_name` unique index doesn't allow it.
+- **Empresa.** Accounts only. The other entities only exist in Personal and
+  answer `PERSONAL_ONLY`.
+- **Undo.** Every create and update leaves its row in the log. Undoing a
+  create deletes the entity only if nothing references it. If it already has
+  movements, transfers, payments, contributions, adjustments or recurring
+  items using it as the default account, `undo_mcp_operation` fails with the
+  reason and deletes nothing (`mcp_row_references` checks the foreign keys).
+  The operation stays `applied` and can be undone later. Undoing an update
+  only restores the entity's fields: payments aren't touched.
 
-Piezas comunes en `tools/write/entities.ts`: `parsePatch`, `resolveEntity`,
-`duplicateName`, `habitualAccount`, `entityCategory` y `commitEntity`.
+Shared pieces in `tools/write/entities.ts`: `parsePatch`, `resolveEntity`,
+`duplicateName`, `habitualAccount`, `entityCategory` and `commitEntity`.
 
-### Crear un gasto fijo
+### Creating a recurring expense
 
 ```json
 {
@@ -226,7 +229,7 @@ Piezas comunes en `tools/write/entities.ts`: `parsePatch`, `resolveEntity`,
 }
 ```
 
-Mensual por defecto, desde hoy. Si ya hay un "netflix" activo:
+Monthly by default, starting today. If there's already an active "netflix":
 
 ```json
 {
@@ -241,94 +244,95 @@ Mensual por defecto, desde hoy. Si ya hay un "netflix" activo:
 }
 ```
 
-### Editar una meta
+### Editing a goal
 
 ```json
 { "workspace_id": "…", "goal": "Viaje", "target_amount": 6000000 }
 ```
 
-Cambia el objetivo; el nombre y la fecha quedan igual.
+It changes the target; the name and the date stay the same.
 
-## Probar en local
+## Testing locally
 
 1. `pnpm dev`.
-2. El servidor OAuth de Supabase arma la URL del consentimiento con el **Site
-   URL** del proyecto. Para el login completo, la app de ese Site URL debe
-   tener este código: usa un preview desplegado o, solo mientras pruebas, pon
-   `http://localhost:3000` como Site URL y `NEXT_PUBLIC_SITE_URL`.
-3. Abre [MCP Inspector](https://github.com/modelcontextprotocol/inspector):
+2. Supabase's OAuth server builds the consent URL with the project's **Site
+   URL**. For the full login, the app at that Site URL must have this code:
+   use a deployed preview or, only while testing, set
+   `http://localhost:3000` as Site URL and `NEXT_PUBLIC_SITE_URL`.
+3. Open [MCP Inspector](https://github.com/modelcontextprotocol/inspector):
 
    ```bash
    npx @modelcontextprotocol/inspector
    ```
 
-   Transporte **Streamable HTTP**, URL `<SITE_URL>/api/mcp`. El Inspector
-   descubre el servidor OAuth, se registra, abre `/oauth/consent` y, tras
-   **Autorizar**, lista las tools.
+   **Streamable HTTP** transport, URL `<SITE_URL>/api/mcp`. The Inspector
+   discovers the OAuth server, registers, opens `/oauth/consent` and, after
+   **Autorizar** (Authorize), lists the tools.
 
-4. Sin login, comprobaciones rápidas:
+4. Without login, quick checks:
 
    ```bash
-   # 401 con WWW-Authenticate
+   # 401 with WWW-Authenticate
    curl -i -X POST <SITE_URL>/api/mcp -H "Content-Type: application/json" \
      -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
-   # Metadatos
+   # Metadata
    curl <SITE_URL>/.well-known/oauth-protected-resource/api/mcp
    curl <SITE_URL>/.well-known/oauth-authorization-server
    ```
 
-5. Claude Code: `claude mcp add --transport http tesoro <SITE_URL>/api/mcp` y
-   luego `/mcp` para iniciar sesión.
+5. Claude Code: `claude mcp add --transport http tesoro <SITE_URL>/api/mcp`
+   and then `/mcp` to sign in.
 
-## Agregar una tool
+## Adding a tool
 
-1. Crea un archivo por tool en `src/features/mcp/tools/read/` o
-   `tools/write/`, con el nombre de la tool en kebab-case
-   (`record_debt_payment` → `record-debt-payment.ts`), y define la tool con
-   `defineTool({ name, group, title, description, input, annotations, run })`.
-   Lo que comparten varias tools va en un módulo aparte
-   (`debt-entry-shared.ts`, `debt-entity.ts`, `transfer-queries.ts`), y la
-   lógica pura en uno con su test (`debt-entry-values.ts`, `debt-fields.ts`,
-   `transfer-input.ts`, `recurring-income-fields.ts`). Reglas de la tool:
-   - `name` en `snake_case` inglés; título, descripción y errores en español;
-   - `input` es un `z.object`: el SDK lo convierte en el JSON Schema de la tool
-     y valida la entrada antes de llamar `run`;
-   - lecturas con `readOnlyHint: true`; borrados y revertir con
+1. Create one file per tool in `src/features/mcp/tools/read/` or
+   `tools/write/`, named after the tool in kebab-case
+   (`record_debt_payment` → `record-debt-payment.ts`), and define the tool
+   with `defineTool({ name, group, title, description, input, annotations, run })`.
+   What several tools share goes in a separate module
+   (`debt-entry-shared.ts`, `debt-entity.ts`, `transfer-queries.ts`), and the
+   pure logic in one with its test (`debt-entry-values.ts`,
+   `debt-fields.ts`, `transfer-input.ts`, `recurring-income-fields.ts`). Tool
+   rules:
+   - `name` in English `snake_case`; title, description and errors in
+     Spanish (they're user-facing, like the UI);
+   - `input` is a `z.object`: the SDK turns it into the tool's JSON Schema
+     and validates the input before calling `run`;
+   - reads with `readOnlyHint: true`; deletes and undo with
      `destructiveHint: true`;
-   - una tool de un espacio recibe `workspace_id` y lo resuelve con
-     `resolveWorkspace(ctx, id)` (o `{ writable: true }` para escribir);
-   - responde con `toolResult(resumen, datos)` o `toolError(mensaje)`; los
-     montos llevan `currency: ctx.currency`.
-2. Agrégala a `MCP_TOOLS` en `catalog.ts`. El servidor la registra y la
-   página `/mcp` la muestra sin más cambios. `catalog.test.ts` guarda una
-   instantánea del nombre, la descripción y el esquema de entrada de cada
-   tool: una tool nueva la actualiza a propósito (`pnpm test -u`), pero un
-   cambio en una existente rompe a los agentes conectados y va en su propio
-   spec.
-3. Si escribe:
-   - usa (o extrae) un servicio que también use la action de la UI;
-   - valida todas las filas antes de escribir y responde los errores con
-     `batchError` (`tools/write/batch.ts`);
-   - acepta `dry_run`;
-   - si falta un dato obligatorio o es ambiguo, responde `needsInput` y
-     agrega `NEEDS_INPUT_HINT` a la descripción;
-   - registra cada fila tocada en `changes` y cierra con `commitOperation`; si
-     falla a mitad, `compensateOperation`;
-   - si toca una tabla nueva, agrégala a `SNAPSHOT_TABLES` y al `check` de
-     `mcp_operation_rows.table_name` en una migración.
+   - a workspace tool receives `workspace_id` and resolves it with
+     `resolveWorkspace(ctx, id)` (or `{ writable: true }` to write);
+   - it answers with `toolResult(summary, data)` or `toolError(message)`;
+     amounts carry `currency: ctx.currency`.
+2. Add it to `MCP_TOOLS` in `catalog.ts`. The server registers it and the
+   `/mcp` page shows it without further changes. `catalog.test.ts` keeps a
+   snapshot of each tool's name, description and input schema: a new tool
+   updates it on purpose (`pnpm test -u`), but a change to an existing one
+   breaks connected agents and goes in its own spec.
+3. If it writes:
+   - use (or extract) a service that the UI action also uses;
+   - validate every row before writing and answer errors with `batchError`
+     (`tools/write/batch.ts`);
+   - accept `dry_run`;
+   - if a required value is missing or ambiguous, answer `needsInput` and
+     add `NEEDS_INPUT_HINT` to the description;
+   - record every touched row in `changes` and close with
+     `commitOperation`; if it fails halfway, `compensateOperation`;
+   - if it touches a new table, add it to `SNAPSHOT_TABLES` and to the
+     `check` of `mcp_operation_rows.table_name` in a migration.
 
-## Si la API de Supabase OAuth cambia
+## If the Supabase OAuth API changes
 
-El servidor OAuth de Supabase está en beta. Todo su uso vive en:
+Supabase's OAuth server is in beta. All its usage lives in:
 
-- `app/oauth/consent/page.tsx` y `src/features/mcp/connection-service.ts`
-  (`getAuthorizationDetails`, `approveAuthorization`, `denyAuthorization` y
-  `revokeGrant`; las actions de `actions.ts` solo validan y lo llaman), más
-  `listGrants` en `queries.ts`;
-- `src/features/mcp/auth.ts` (claim `client_id`);
-- `src/features/mcp/discovery.ts` (ruta del metadato
-  `/.well-known/oauth-authorization-server/auth/v1`).
+- `app/oauth/consent/page.tsx` and `src/features/mcp/connection-service.ts`
+  (`getAuthorizationDetails`, `approveAuthorization`, `denyAuthorization` and
+  `revokeGrant`; the actions in `actions.ts` only validate and call it), plus
+  `listGrants` in `queries.ts`;
+- `src/features/mcp/auth.ts` (`client_id` claim);
+- `src/features/mcp/discovery.ts` (path of the
+  `/.well-known/oauth-authorization-server/auth/v1` metadata).
 
-Configuración: dashboard de Supabase → Authentication → OAuth Server (activo,
-ruta `/oauth/consent`, registro dinámico) y `[auth.oauth_server]` en
+Configuration: Supabase dashboard → Authentication → OAuth Server (on, route
+`/oauth/consent`, dynamic registration) and `[auth.oauth_server]` in
 `supabase/config.toml`.

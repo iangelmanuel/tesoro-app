@@ -1,97 +1,98 @@
-# Instalación
+# Installation
 
-Cómo dejar Tesoro corriendo con tu propio proyecto de Supabase: variables de
-entorno, base de datos, autenticación y proveedores OAuth. El arranque rápido
-(`git clone` → `pnpm dev`) está en el [README](../README.md#getting-started); la
-organización del código, en [`architecture.md`](architecture.md).
+How to get Tesoro running with your own Supabase project: environment
+variables, database, authentication and OAuth providers. The quick start
+(`git clone` → `pnpm dev`) is in the [README](../README.md#getting-started);
+how the code is organized, in [`architecture.md`](architecture.md).
 
-## Variables de entorno
+## Environment variables
 
-Copia `.env.example` a `.env.local` y llena las claves de Supabase.
+Copy `.env.example` to `.env.local` and fill in the Supabase keys.
 
-| Variable                               | Para qué sirve                                      |
-| -------------------------------------- | --------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`                 | URL pública: canonical, Open Graph, sitemap y OAuth |
-| `NEXT_PUBLIC_SUPABASE_URL`             | URL del proyecto de Supabase                        |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clave publicable de Supabase (protegida por RLS)    |
-| `SUPABASE_AUTH_EXTERNAL_*`             | Credenciales OAuth para el stack local (solo CLI)   |
+| Variable                               | What it's for                                     |
+| -------------------------------------- | ------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                 | Public URL: canonical, Open Graph, sitemap, OAuth |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Supabase project URL                              |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (protected by RLS)       |
+| `SUPABASE_AUTH_EXTERNAL_*`             | OAuth credentials for the local stack (CLI only)  |
 
-- `NEXT_PUBLIC_SITE_URL` es `http://localhost:3000` en desarrollo y la URL de
-  producción en el despliegue.
-- La URL y la clave publicable salen de **Project Settings → API** en el
-  [dashboard de Supabase](https://supabase.com/dashboard), o de lo que
-  imprime `supabase start` en local.
-- Las `SUPABASE_AUTH_EXTERNAL_*` solo las lee el CLI (de `supabase/.env` o
-  del entorno). Nunca llevan el prefijo `NEXT_PUBLIC_`.
+- `NEXT_PUBLIC_SITE_URL` is `http://localhost:3000` in development and the
+  production URL in the deployment.
+- The URL and the publishable key come from **Project Settings → API** in
+  the [Supabase dashboard](https://supabase.com/dashboard), or from what
+  `supabase start` prints locally.
+- `SUPABASE_AUTH_EXTERNAL_*` are only read by the CLI (from `supabase/.env`
+  or the environment). They never carry the `NEXT_PUBLIC_` prefix.
 
-Nunca pongas la clave `service_role` ni la secreta en `.env.local` ni en
-variables `NEXT_PUBLIC_*`: la app solo usa la clave publicable.
+Never put the `service_role` key or the secret key in `.env.local` or in
+`NEXT_PUBLIC_*` variables: the app only uses the publishable key.
 
 ## Supabase
 
-Necesitas el [Supabase CLI](https://supabase.com/docs/guides/cli). Las
-migraciones viven en `supabase/migrations/` y se aplican igual en local o en
-remoto.
+You need the [Supabase CLI](https://supabase.com/docs/guides/cli).
+Migrations live in `supabase/migrations/` and apply the same way locally or
+remotely.
 
-**Proyecto remoto** (recomendado, no necesita Docker):
+**Remote project** (recommended, no Docker needed):
 
 ```bash
 supabase login
-supabase link --project-ref <ref>   # el ref está en la URL del proyecto
-supabase db push                    # aplica las migraciones
+supabase link --project-ref <ref>   # the ref is in the project URL
+supabase db push                    # applies the migrations
 ```
 
-En el dashboard de Supabase, en **Authentication**:
+In the Supabase dashboard, under **Authentication**:
 
-- **Sign In / Providers → Email**: desactiva _Confirm email_ y pon
-  _Minimum password length_ en `8`.
-- **URL Configuration**: _Site URL_ `http://localhost:3000` y, en _Redirect
-  URLs_, `http://localhost:3000/auth/callback` (y la de producción).
+- **Sign In / Providers → Email**: turn off _Confirm email_ and set
+  _Minimum password length_ to `8`.
+- **URL Configuration**: _Site URL_ `http://localhost:3000` and, in
+  _Redirect URLs_, `http://localhost:3000/auth/callback` (and the production
+  one).
 
-Después de `db push`, comprueba en el SQL Editor que el borrado programado de
-cuentas quedó activo: `select * from cron.job` debe mostrar
-`purge-deleted-accounts`.
+After `db push`, check in the SQL Editor that the scheduled account deletion
+is active: `select * from cron.job` must show `purge-deleted-accounts`.
 
-**Correo.** Tesoro no envía emails por ahora (sin confirmación de registro,
-recuperar contraseña ni cambio de email). Deja _Confirm email_ apagado: si
-está encendido, el registro falla porque no hay sesión. Cuando se integre un
-servicio de correo propio se reactivan esos flujos.
+**Email.** Tesoro doesn't send email for now (no sign-up confirmation,
+password reset or email change). Leave _Confirm email_ off: if it's on,
+sign-up fails because there's no session. Those flows come back when an
+email service of our own is integrated.
 
-**Stack local** (requiere [Docker](https://docs.docker.com/desktop/) y bastante
-RAM):
+**Local stack** (needs [Docker](https://docs.docker.com/desktop/) and quite a
+bit of RAM):
 
 ```bash
-supabase start      # levanta Postgres, Auth y Studio; muestra URL y claves
-supabase db reset   # reaplica las migraciones desde cero
+supabase start      # starts Postgres, Auth and Studio; prints the URL and keys
+supabase db reset   # reapplies the migrations from scratch
 supabase stop
 ```
 
-En local, `supabase/config.toml` ya trae la confirmación de email desactivada,
-el redirect a `/auth/callback` y la longitud mínima de 8. Usa la `API_URL` y
-la clave publicable que imprime `supabase start` en tu `.env.local`.
+Locally, `supabase/config.toml` already has email confirmation off, the
+redirect to `/auth/callback` and the minimum length of 8. Use the `API_URL`
+and the publishable key that `supabase start` prints in your `.env.local`.
 
-El checklist del panel de Supabase para producción está en
-[`security.md`](security.md#checklist-del-panel).
+The Supabase dashboard checklist for production is in
+[`security.md`](security.md#dashboard-checklist).
 
-## Proveedores OAuth (opcional)
+## OAuth providers (optional)
 
-Sin ellos, el registro con email y contraseña funciona igual.
+Without them, email and password sign-up works the same.
 
-1. **Google**: en [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
-   crea un _OAuth client ID_ de tipo _Web application_.
-2. **GitHub**: en _Settings → Developer settings → OAuth Apps_ crea una app.
-3. En ambos, la URL de redirección autorizada es el callback de Supabase, no
-   el de la app:
-   - Remoto: `https://<ref>.supabase.co/auth/v1/callback`
+1. **Google**: in [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+   create an _OAuth client ID_ of type _Web application_.
+2. **GitHub**: in _Settings → Developer settings → OAuth Apps_ create an app.
+3. In both, the authorized redirect URL is Supabase's callback, not the
+   app's:
+   - Remote: `https://<ref>.supabase.co/auth/v1/callback`
    - Local: `http://127.0.0.1:54321/auth/v1/callback`
-4. Remoto: pega el _client ID_ y el _secret_ en **Authentication → Sign In /
-   Providers** de cada proveedor. Local: ponlos en `supabase/.env` como
+4. Remote: paste the _client ID_ and the _secret_ in **Authentication → Sign
+   In / Providers** for each provider. Local: put them in `supabase/.env` as
    `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `..._GOOGLE_SECRET`,
-   `..._GITHUB_CLIENT_ID` y `..._GITHUB_SECRET`, y reinicia `supabase start`.
+   `..._GITHUB_CLIENT_ID` and `..._GITHUB_SECRET`, and restart
+   `supabase start`.
 
-## Protección de rama (sugerencia)
+## Branch protection (suggestion)
 
-En un fork propio conviene marcar como obligatorios, en **Settings →
-Branches** de GitHub, los checks del CI sobre `master`: `quality (check)`,
-`quality (eslint)`, `quality (prettier:check)`, `quality (test)`, `audit` y
-`build`. No se automatiza desde el repo.
+On your own fork, it's worth marking the CI checks on `master` as required
+in GitHub's **Settings → Branches**: `quality (check)`, `quality (eslint)`,
+`quality (prettier:check)`, `quality (test)`, `audit` and `build`. It isn't
+automated from the repo.

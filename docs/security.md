@@ -1,251 +1,254 @@
-# Seguridad
+# Security
 
-Cómo se protege Tesoro y qué falta por aplicar en el panel de Supabase. Nace
-de [SPEC 58](../specs/58-security-audit-and-hardening.md). La arquitectura
-está en [`architecture.md`](architecture.md); el rendimiento, en
+How Tesoro is protected and what's left to apply in the Supabase dashboard.
+It comes from [SPEC 58](../specs/58-security-audit-and-hardening.md). The
+architecture is in [`architecture.md`](architecture.md); performance, in
 [`performance.md`](performance.md).
 
-> Este documento solo trae conteos, categorías y arreglos. El detalle de cada
-> hallazgo y sus pasos de reproducción viven fuera del repo
-> (`~/security-audit-skill/tesoro-app/run-N/`), porque el repo es público.
+> This document only has counts, categories and fixes. The details of each
+> finding and its reproduction steps live outside the repo
+> (`~/security-audit-skill/tesoro-app/run-N/`), because the repo is public.
 
-## Modelo de amenazas
+## Threat model
 
-Qué se protege: las finanzas de cada usuario (sus espacios Personal y
-Empresa y todo lo que cuelga de ellos), su cuenta (credenciales y marca de
-borrado), sus avatares y los permisos de sus agentes de IA.
+What is protected: each user's finances (their Personal and Empresa
+workspaces and everything hanging from them), their account (credentials and
+deletion mark), their avatars and their AI agents' permissions.
 
-| Quién                                 | Qué puede por diseño                                                  | Qué lo frena                                                                                               |
-| ------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Visitante sin sesión                  | Páginas públicas, registro, login, descubrimiento OAuth               | Las RPC no se dan a `anon`; Supabase Auth limita el login y el registro                                    |
-| Otro usuario                          | Sus propios datos                                                     | RLS con funciones de conjunto, llaves foráneas compuestas y triggers de mismo espacio                      |
-| El propio usuario por PostgREST       | Lo mismo que la app, sin pasar por Zod ni por el rate limit de la app | RLS, `check` y triggers en la base; los jobs compartidos aíslan cada fila                                  |
-| Agente MCP de solo lectura            | Leer los datos del usuario                                            | Políticas `RESTRICTIVE` `_agent_*`, `is_workspace_writable`, respuesta de solo lectura de `/api/mcp`       |
-| Agente MCP con escritura              | Escribir datos del usuario y deshacer sus operaciones                 | No borra la cuenta ni la empresa, no sube avatares, no se sube el permiso, no reescribe el log de deshacer |
-| Agente revocado o token sin sesión    | Nada                                                                  | `mcp_agent_allowed` exige la sesión viva; `/api/mcp` responde 401                                          |
-| Token de agente puesto en una cookie  | Nada en las rutas de la app                                           | `proxy.ts` responde 401 a toda cookie cuyo JWT trae `client_id`                                            |
-| Dueño de una empresa marcada a borrar | Leer y exportar; cancelar el borrado                                  | `writable_workspace_ids` en todas las políticas de escritura y en las RPC                                  |
+| Who                                     | What they can do by design                                         | What stops them                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Visitor without a session               | Public pages, sign-up, sign-in, OAuth discovery                    | RPCs aren't granted to `anon`; Supabase Auth rate-limits sign-in and sign-up                               |
+| Another user                            | Their own data                                                     | RLS with set functions, composite foreign keys and same-workspace triggers                                 |
+| The user themselves through PostgREST   | The same as the app, without going through Zod or the app's limits | RLS, `check` and triggers in the database; shared jobs isolate each row                                    |
+| Read-only MCP agent                     | Read the user's data                                               | `RESTRICTIVE` `_agent_*` policies, `is_workspace_writable`, read-only answer from `/api/mcp`               |
+| MCP agent with write access             | Write the user's data and undo its operations                      | Can't delete the account or the business, upload avatars, raise its own permission or rewrite the undo log |
+| Revoked agent or token without session  | Nothing                                                            | `mcp_agent_allowed` requires a live session; `/api/mcp` answers 401                                        |
+| Agent token placed in a cookie          | Nothing on the app's routes                                        | `proxy.ts` answers 401 to any cookie whose JWT carries `client_id`                                         |
+| Owner of a business marked for deletion | Read and export; cancel the deletion                               | `writable_workspace_ids` in every write policy and in the RPCs                                             |
 
-Fuera de alcance por ahora: MFA, flujos de correo, pentest del despliegue,
-cifrado por columna, CSP con nonce y WAF (ver SPEC 58).
+Out of scope for now: MFA, email flows, a pentest of the deployment,
+per-column encryption, CSP with nonce and a WAF (see SPEC 58).
 
-## Cabeceras
+## Headers
 
-`src/libs/security-headers.ts` las arma y `next.config.ts` las aplica a
-todas las rutas (`headers()`); `security-headers.test.ts` fija sus valores.
+`src/libs/security-headers.ts` builds them and `next.config.ts` applies them
+to every route (`headers()`); `security-headers.test.ts` pins their values.
 
-- **Content-Security-Policy** estática: `default-src 'self'`, `script-src
-'self' 'unsafe-inline'`, `style-src 'self' 'unsafe-inline'`, `img-src`
-  con `data:`, `blob:`, Supabase y los avatares de Google y GitHub,
-  `connect-src` con Supabase (HTTPS y WSS), `frame-ancestors 'none'`,
-  `object-src 'none'`, `base-uri 'self'` y `form-action` con Supabase y los
-  logins de Google y GitHub. Los orígenes de Supabase salen de
-  `NEXT_PUBLIC_SUPABASE_URL`.
-- **Sin nonce, a propósito.** Un nonce por petición vuelve dinámicas todas
-  las páginas y rompe `cacheComponents` y `partialPrefetching` (SPEC 56c y
-  57). Sin nonce, Next necesita sus scripts en línea (el payload RSC) y
-  `next-themes` el suyo, por eso `script-src` lleva `'unsafe-inline'`. Las
-  demás directivas van estrictas.
-- `Strict-Transport-Security: max-age=63072000; includeSubDomains;
-preload`, `X-Content-Type-Options: nosniff`, `Referrer-Policy:
-strict-origin-when-cross-origin`, `Permissions-Policy` sin cámara,
-  micrófono, geolocalización ni pagos, y `X-Frame-Options: DENY` como
-  respaldo de `frame-ancestors`.
-- Al agregar un origen externo (script, imagen, API), se agrega en
-  `security-headers.ts` y en su test.
+- Static **Content-Security-Policy**: `default-src 'self'`,
+  `script-src 'self' 'unsafe-inline'`, `style-src 'self' 'unsafe-inline'`,
+  `img-src` with `data:`, `blob:`, Supabase and the Google and GitHub
+  avatars, `connect-src` with Supabase (HTTPS and WSS),
+  `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` and
+  `form-action` with Supabase and the Google and GitHub logins. Supabase's
+  origins come from `NEXT_PUBLIC_SUPABASE_URL`.
+- **No nonce, on purpose.** A per-request nonce makes every page dynamic and
+  breaks `cacheComponents` and `partialPrefetching` (SPEC 56c and 57).
+  Without a nonce, Next needs its inline scripts (the RSC payload) and
+  `next-themes` needs its own, which is why `script-src` carries
+  `'unsafe-inline'`. The other directives are strict.
+- `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`,
+  `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`
+  without camera, microphone, geolocation or payments, and
+  `X-Frame-Options: DENY` as a backup for `frame-ancestors`.
+- When adding an external origin (script, image, API), it's added in
+  `security-headers.ts` and in its test.
 
 ## Rate limiting
 
-Por usuario, en Postgres, sin servicio externo.
+Per user, in Postgres, without an external service.
 
-- Tabla `public.rate_limits` (ventanas fijas, sin políticas ni permisos) y
-  función `public.consume_rate_limit(scope, limit, window)` (`security
-definer`). La clave es `auth.uid()` dentro de la función, nunca un
-  parámetro. Un token de agente solo usa el ámbito `mcp`, cuenta en su
-  propio cupo (`mcp:<client_id>`) y solo mientras siga autorizado.
-- Los límites viven en `src/config/rate-limits.ts`; el helper de servidor es
+- `public.rate_limits` table (fixed windows, no policies or grants) and the
+  `public.consume_rate_limit(scope, limit, window)` function
+  (`security definer`). The key is `auth.uid()` inside the function, never a
+  parameter. An agent token only uses the `mcp` scope, counts against its
+  own quota (`mcp:<client_id>`) and only while it's still authorized.
+- The limits live in `src/config/rate-limits.ts`; the server helper is
   `consumeRateLimit` (`src/features/rate-limits/service.ts`).
 
-| Ámbito               | Dónde                                      | Límite       |
+| Scope                | Where                                      | Limit        |
 | -------------------- | ------------------------------------------ | ------------ |
-| `mcp`                | `app/api/mcp/route.ts`, por petición       | 120 / minuto |
+| `mcp`                | `app/api/mcp/route.ts`, per request        | 120 / minute |
 | `export`             | `app/api/export/[workspaceId]/route.ts`    | 20 / 10 min  |
-| `import`             | Las cuatro actions de importar             | 10 / 10 min  |
-| `quick-actions-data` | `app/api/quick-actions/form-data/route.ts` | 60 / minuto  |
+| `import`             | The four import actions                    | 10 / 10 min  |
+| `quick-actions-data` | `app/api/quick-actions/form-data/route.ts` | 60 / minute  |
 
-- Al pasarse: los Route Handlers responden `429` con `Retry-After`, el MCP
-  responde el error de la tool y las actions el error del formulario.
-- Si la RPC falla por algo pasajero, se deja pasar (el rate limit protege,
-  no autoriza). Un rechazo de permiso (`42501`) no abre el cupo.
-- `pg_cron` corre `purge-rate-limits` a diario y borra las ventanas de más
-  de un día.
-- Lo previo a la sesión (sign-in, sign-up) usa los límites de Supabase Auth
-  (ver el checklist): una función para `anon` con la IP como parámetro
-  dejaría a cualquiera gastar el cupo de otra IP.
+- Over the limit: Route Handlers answer `429` with `Retry-After`, MCP answers
+  with the tool's error and the actions with the form's error.
+- If the RPC fails for a transient reason, the request goes through (the
+  rate limit protects, it doesn't authorize). A permission rejection
+  (`42501`) doesn't open the quota.
+- `pg_cron` runs `purge-rate-limits` daily and deletes windows older than one
+  day.
+- What happens before the session (sign-in, sign-up) uses Supabase Auth's
+  limits (see the checklist): a function for `anon` with the IP as a
+  parameter would let anyone spend another IP's quota.
 
-## Cómo correr una ronda de auditoría
+## How to run an audit round
 
-1. Instalar la skill en el proyecto (queda git-ignorada en
+1. Install the skill in the project (it stays git-ignored in
    `.claude/skills/security-audit/`):
    `npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit`.
-2. Pedir la auditoría completa con la salida en
-   `~/security-audit-skill/tesoro-app/run-N/`, fuera del repo, y las rondas
-   anteriores como contexto (la skill es aditiva).
-3. En esta máquina no hay sandbox de SO: la auditoría es solo de fuente y lo
-   que necesite ejecución queda en `needs_validation`.
-4. Cada `needs_validation` que se pueda probar se resuelve con un test
-   (pgTAP en `supabase/tests/` o Vitest junto al módulo) que falla sin el
-   arreglo. Si falla, el hallazgo pasa a confirmado y se arregla.
-5. El repo, el PR y el CHANGELOG describen la corrección, nunca el ataque.
+2. Ask for the full audit with the output in
+   `~/security-audit-skill/tesoro-app/run-N/`, outside the repo, and the
+   previous rounds as context (the skill is additive).
+3. This machine has no OS sandbox: the audit is source-only and whatever
+   needs execution stays as `needs_validation`.
+4. Each testable `needs_validation` is resolved with a test (pgTAP in
+   `supabase/tests/` or Vitest next to the module) that fails without the
+   fix. If it fails, the finding becomes confirmed and gets fixed.
+5. The repo, the PR and the CHANGELOG describe the fix, never the attack.
 
-## Supabase remoto
+## Remote Supabase
 
-### Advisors de seguridad
+### Security advisors
 
-Leídos con el MCP de Supabase (`get_advisors`, solo lectura) el 2026-11-28,
-antes de aplicar las migraciones de SPEC 58 y otra vez después de aplicar
-las tres rondas (`supabase db push`, hasta
-`20261128030000_round_3_hardening`). Sin avisos de nivel `ERROR`. Ese día,
-consultas de solo lectura no encontraron filas con categorías de otro
-espacio, cursores de cuotas hacia atrás ni corridas fallidas de los jobs.
+Read with the Supabase MCP (`get_advisors`, read-only) on 2026-11-28, before
+applying SPEC 58's migrations and again after applying the three rounds
+(`supabase db push`, up to `20261128030000_round_3_hardening`). No `ERROR`
+level warnings. That day, read-only queries found no rows with categories
+from another workspace, fee cursors moved backwards or failed job runs.
 
-**`authenticated_security_definer_function_executable` (WARN, 13).** Son
-RPC del producto que `authenticated` debe poder llamar. Cada una amarra su
-objetivo al usuario dentro de la función, así que se quedan como
+**`authenticated_security_definer_function_executable` (WARN, 13).** These
+are product RPCs that `authenticated` must be able to call. Each one binds
+its target to the user inside the function, so they stay as
 `SECURITY DEFINER`:
 
-| Función                                                                                                | Por qué es definer                                  | Qué la acota                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `import_transactions`, `import_recurring_expenses`, `import_debt_entries`, `import_goal_contributions` | Inserta en bloque, todo o nada, en varias tablas    | `is_workspace_writable` (dueño, sin marca de borrado y, con token de agente, acceso de escritura) y triggers de mismo espacio |
-| `undo_import`                                                                                          | Borra las filas de una importación en varias tablas | `is_workspace_writable` del espacio de la importación                                                                         |
-| `request_account_deletion`, `cancel_account_deletion`                                                  | Escribe `auth.users.raw_app_meta_data`              | Solo `auth.uid()`; nunca con token de agente                                                                                  |
-| `request_workspace_deletion`, `cancel_workspace_deletion`                                              | Escribe la marca, que no es columna editable        | Dueño y tipo `business`; nunca con token de agente                                                                            |
-| `has_password`                                                                                         | Lee `auth.users.encrypted_password`                 | Solo `auth.uid()`, solo devuelve un booleano                                                                                  |
-| `consume_rate_limit` (reemplaza a `mcp_hit_rate_limit`)                                                | Escribe `rate_limits`, que no tiene permisos        | Clave `auth.uid()`; ámbitos de una lista fija                                                                                 |
-| `mcp_agent_allowed`                                                                                    | Lee `auth.sessions` y `mcp_connections`             | Solo el token actual; devuelve un booleano                                                                                    |
-| `mcp_operation_open_for_agent`                                                                         | Lee el log del MCP sin la RLS de sus filas          | Solo el token actual y sus operaciones; devuelve un booleano                                                                  |
+| Function                                                                                               | Why it's definer                                    | What bounds it                                                                                                       |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `import_transactions`, `import_recurring_expenses`, `import_debt_entries`, `import_goal_contributions` | Bulk inserts, all or nothing, across several tables | `is_workspace_writable` (owner, no deletion mark and, with an agent token, write access) and same-workspace triggers |
+| `undo_import`                                                                                          | Deletes an import's rows across several tables      | `is_workspace_writable` of the import's workspace                                                                    |
+| `request_account_deletion`, `cancel_account_deletion`                                                  | Writes `auth.users.raw_app_meta_data`               | Only `auth.uid()`; never with an agent token                                                                         |
+| `request_workspace_deletion`, `cancel_workspace_deletion`                                              | Writes the mark, which isn't an editable column     | Owner and `business` type; never with an agent token                                                                 |
+| `has_password`                                                                                         | Reads `auth.users.encrypted_password`               | Only `auth.uid()`, only returns a boolean                                                                            |
+| `consume_rate_limit` (replaces `mcp_hit_rate_limit`)                                                   | Writes `rate_limits`, which has no grants           | `auth.uid()` key; scopes from a fixed list                                                                           |
+| `mcp_agent_allowed`                                                                                    | Reads `auth.sessions` and `mcp_connections`         | Only the current token; returns a boolean                                                                            |
+| `mcp_operation_open_for_agent`                                                                         | Reads the MCP log without its rows' RLS             | Only the current token and its operations; returns a boolean                                                         |
 
-**`auth_leaked_password_protection` (WARN, 1).** Configuración del panel:
-ver el checklist.
+**`auth_leaked_password_protection` (WARN, 1).** Dashboard setting: see the
+checklist.
 
-**`rls_enabled_no_policy` (INFO, 1).** `mcp_rate_limits` (y desde SPEC 58
-`rate_limits`, que la reemplaza): RLS activo sin políticas ni permisos, a
-propósito. Solo la toca su función.
+**`rls_enabled_no_policy` (INFO, 1).** `mcp_rate_limits` (and since SPEC 58
+`rate_limits`, which replaces it): RLS on without policies or grants, on
+purpose. Only its function touches it.
 
-### Checklist del panel
+### Dashboard checklist
 
-`supabase/config.toml` solo configura el stack local. Esto se aplica a mano
-en el panel del proyecto. Estado: **pendiente** hasta que el dueño lo marque.
+`supabase/config.toml` only configures the local stack. This is applied by
+hand in the project's dashboard. Status: **pending** until the owner marks
+it.
 
-| Ajuste                                                                   | Dónde                                        | Valor esperado                                                                                     | Estado                  |
-| ------------------------------------------------------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------- |
-| Protección de contraseñas filtradas (HaveIBeenPwned)                     | Authentication → Providers → Email           | Activada                                                                                           | Pendiente (plan Pro)    |
-| Largo mínimo de contraseña                                               | Authentication → Providers → Email           | 8 o más (como `config.toml`)                                                                       | Aplicado (2026-11-29)   |
-| Secure password change                                                   | Authentication → Providers → Email           | Activado (SPEC 58: un token solo no cambia la contraseña)                                          | Aplicado (2026-11-29)   |
-| Require current password al cambiarla, si el proyecto la ofrece          | Authentication → Providers → Email           | Activado (`changePassword` ya envía `current_password`)                                            | Aplicado (2026-11-29)   |
-| Secure email change                                                      | Authentication → Providers → Email           | Activado                                                                                           | Aplicado (2026-11-29)   |
-| Confirm email                                                            | Authentication → Providers → Email           | Apagado mientras Tesoro no envíe correos (ver riesgos conocidos)                                   | Aplicado (2026-11-29)   |
-| Rate limits de Auth (sign-in, sign-up, refresh de token, verificaciones) | Authentication → Rate Limits                 | Al menos los de `config.toml` (`sign_in_sign_ups = 30`, `token_refresh = 150` por 5 min por IP)    | Aplicado (2026-11-29)   |
-| Expiración del JWT                                                       | `exp - iat` del access token de una sesión   | 3600 s o menos                                                                                     | Confirmado (2026-11-29) |
-| Rotación del refresh token                                               | Authentication → Sessions                    | Activada, intervalo de reuso 10 s                                                                  | Aplicado (2026-11-29)   |
-| URLs de redirección permitidas                                           | Authentication → URL Configuration           | Solo el dominio de producción (`/auth/callback`) y `http://localhost:3000/auth/callback`           | Aplicado (2026-11-29)   |
-| OAuth Server: registro dinámico                                          | Authentication → OAuth Server                | Activado (lo usan los agentes MCP)                                                                 | Aplicado (2026-11-29)   |
-| OAuth Server: vida del access token de los agentes                       | Authentication → OAuth Server                | La más corta que acepten los clientes; la revocación corta en la base de datos al borrar la sesión | Aplicado (2026-11-29)   |
-| OAuth Server: forma del token                                            | Decodificar un token de una cuenta de prueba | `role: authenticated`, `client_id` y `session_id` (lo que asume `mcp_agent_allowed`)               | Confirmado (2026-11-28) |
-| Bucket `avatars`                                                         | Storage → Buckets                            | Público, 1 MB, solo `image/webp`                                                                   | Confirmado (2026-11-28) |
-| `statement_timeout` de `authenticated` y `authenticator`                 | SQL de solo lectura sobre `pg_roles`         | 8 s o menos (acota cada RPC de reportes)                                                           | Confirmado (2026-11-28) |
-| Tamaño máximo del cuerpo en la API y tope de gasto                       | Settings → API / Billing                     | Los valores por defecto, con el tope de gasto activo                                               | Pendiente               |
+| Setting                                                             | Where                                   | Expected value                                                                                    | Status                 |
+| ------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------- |
+| Leaked password protection (HaveIBeenPwned)                         | Authentication → Providers → Email      | On                                                                                                | Pending (Pro plan)     |
+| Minimum password length                                             | Authentication → Providers → Email      | 8 or more (like `config.toml`)                                                                    | Applied (2026-11-29)   |
+| Secure password change                                              | Authentication → Providers → Email      | On (SPEC 58: a token alone doesn't change the password)                                           | Applied (2026-11-29)   |
+| Require current password when changing it, if the project offers it | Authentication → Providers → Email      | On (`changePassword` already sends `current_password`)                                            | Applied (2026-11-29)   |
+| Secure email change                                                 | Authentication → Providers → Email      | On                                                                                                | Applied (2026-11-29)   |
+| Confirm email                                                       | Authentication → Providers → Email      | Off while Tesoro doesn't send email (see known risks)                                             | Applied (2026-11-29)   |
+| Auth rate limits (sign-in, sign-up, token refresh, verifications)   | Authentication → Rate Limits            | At least those in `config.toml` (`sign_in_sign_ups = 30`, `token_refresh = 150` per 5 min per IP) | Applied (2026-11-29)   |
+| JWT expiry                                                          | `exp - iat` of a session's access token | 3600 s or less                                                                                    | Confirmed (2026-11-29) |
+| Refresh token rotation                                              | Authentication → Sessions               | On, 10 s reuse interval                                                                           | Applied (2026-11-29)   |
+| Allowed redirect URLs                                               | Authentication → URL Configuration      | Only the production domain (`/auth/callback`) and `http://localhost:3000/auth/callback`           | Applied (2026-11-29)   |
+| OAuth Server: dynamic registration                                  | Authentication → OAuth Server           | On (MCP agents use it)                                                                            | Applied (2026-11-29)   |
+| OAuth Server: agents' access token lifetime                         | Authentication → OAuth Server           | The shortest the clients accept; revocation cuts off in the database when the session is deleted  | Applied (2026-11-29)   |
+| OAuth Server: token shape                                           | Decode a token from a test account      | `role: authenticated`, `client_id` and `session_id` (what `mcp_agent_allowed` assumes)            | Confirmed (2026-11-28) |
+| `avatars` bucket                                                    | Storage → Buckets                       | Public, 1 MB, `image/webp` only                                                                   | Confirmed (2026-11-28) |
+| `statement_timeout` for `authenticated` and `authenticator`         | Read-only SQL on `pg_roles`             | 8 s or less (bounds each reports RPC)                                                             | Confirmed (2026-11-28) |
+| API maximum body size and spend cap                                 | Settings → API / Billing                | The defaults, with the spend cap on                                                               | Pending                |
 
-### Riesgos conocidos
+### Known risks
 
-- **Registro sin confirmar el email.** Con "Confirm email" apagado, alguien
-  puede crear una cuenta con un email ajeno. Si Supabase vincula después el
-  login de Google o GitHub con ese email a esa cuenta, quien la creó
-  conservaría su contraseña. El dueño lo valida con cuentas de prueba
-  propias; se cierra al volver a confirmar el email, cuando Tesoro tenga un
-  servicio de correo (fuera de SPEC 58).
-- **Cambio de contraseña o de email con un token suelto.** La app protege
-  sus propias actions, pero cualquier token del usuario (también el de un
-  agente MCP) puede llamar directo a Supabase Auth. Secure password change
-  pide reautenticar solo con sesiones de más de 24 h, y con "Confirm email"
-  apagado un cambio de email puede aplicarse sin confirmación. Se cierra con
-  "Require current password" y "Secure email change" en el panel (ver el
-  checklist); el dueño lo valida con cuentas de prueba.
-- **Registro dinámico de clientes OAuth.** Cualquiera puede registrar un
-  agente con el nombre que quiera. La pantalla de consentimiento muestra a
-  qué destino va el permiso y propone solo lectura; el riesgo que queda es
-  que el usuario apruebe un destino que no reconoce.
-- **RPC de reportes con periodos largos.** `monthly_totals`,
-  `score_monthly_inputs`, `recurring_occurrences` y
-  `account_balances_by_month` aceptan cualquier rango de fechas, porque las
-  fechas del usuario no tienen tope y un límite rompería exportaciones
-  legítimas. Cada llamada la corta `statement_timeout` (ver el checklist).
+- **Sign-up without confirming the email.** With "Confirm email" off,
+  someone can create an account with someone else's email. If Supabase later
+  links the Google or GitHub login with that email to that account, whoever
+  created it would keep their password. The owner validates it with test
+  accounts of their own; it's closed by turning email confirmation back on,
+  once Tesoro has an email service (outside SPEC 58).
+- **Password or email change with a loose token.** The app protects its own
+  actions, but any user token (an MCP agent's too) can call Supabase Auth
+  directly. Secure password change only asks for reauthentication on
+  sessions older than 24 h, and with "Confirm email" off an email change can
+  apply without confirmation. It's closed with "Require current password" and
+  "Secure email change" in the dashboard (see the checklist); the owner
+  validates it with test accounts.
+- **Dynamic OAuth client registration.** Anyone can register an agent with
+  any name they like. The consent screen shows where the grant goes and
+  proposes read-only; the remaining risk is that the user approves a
+  destination they don't recognize.
+- **Reports RPCs with long periods.** `monthly_totals`,
+  `score_monthly_inputs`, `recurring_occurrences` and
+  `account_balances_by_month` accept any date range, because the user's
+  dates have no cap and a limit would break legitimate exports. Each call is
+  cut off by `statement_timeout` (see the checklist).
 
-## Auditorías
+## Audits
 
-Rondas de la skill `security-audit` de Cloudflare en modo completo, solo de
-fuente (ver SPEC 58). Los hallazgos que necesitaban ejecución se
-resolvieron con un test (pgTAP o Vitest) que falla sin el arreglo.
+Rounds of Cloudflare's `security-audit` skill in full mode, source-only (see
+SPEC 58). Findings that needed execution were resolved with a test (pgTAP or
+Vitest) that fails without the fix.
 
-### Ronda 1
+### Round 1
 
-- 6 hallazgos `needs_validation`, ningún `confirmed` en la auditoría.
-- Resueltos con test y arreglados: 4 (redirección tras el login, RPC de
-  importar en una empresa marcada, autoridad de los agentes MCP en la base de
-  datos, lotes JSON-RPC en el MCP).
-- Arreglado en parte: 1 (cambio de contraseña sin reautenticar; el resto es
-  configuración del panel).
-- Pendiente del dueño: 1 (vinculación de identidades sin confirmar el email).
+- 6 `needs_validation` findings, no `confirmed` in the audit.
+- Resolved with a test and fixed: 4 (redirect after sign-in, import RPCs in
+  a business marked for deletion, MCP agent authority in the database,
+  JSON-RPC batches in MCP).
+- Partly fixed: 1 (password change without reauthentication; the rest is
+  dashboard configuration).
+- Pending on the owner: 1 (identity linking without email confirmation).
 
-### Ronda 2
+### Round 2
 
-- 10 registros: 4 de la ronda 1 rechazados (arreglados), 6
-  `needs_validation`; ningún `confirmed` en la auditoría.
-- Resueltos con test y arreglados: 2 (normalización de la redirección tras el
-  login; cupos del rate limit gastados con un token de agente).
-- Siguen pendientes del dueño: 4 (los 2 de la ronda 1 y 2 de recursos:
-  periodos de las RPC de reportes y volumen de escrituras directas; ver
-  riesgos conocidos y el checklist).
-- Endurecimiento sin hallazgo propio:
-  - un token de agente sin `session_id` ya no pasa `mcp_agent_allowed`;
-  - `undo_import` solo toca filas del espacio de la importación;
-  - budgets, deudas, entradas de deuda, metas, aportes y gastos fijos ya no
-    reciben escrituras en una empresa marcada para borrar;
-  - tope de 2.000 categorías nuevas en `import_recurring_expenses`;
-  - tope de 1 MB al cuerpo de `/api/mcp` (413);
-  - un test de catálogo exige las cuatro políticas de agente en toda tabla
-    con RLS;
-  - runner de CI fijo (`ubuntu-24.04`) y espera de 7 días en Dependabot
-    para npm.
-- Quedan como notas, sin cambio: `'unsafe-inline'` en `script-src` (la CSP
-  no lleva nonce a propósito), el limitador deja pasar si la RPC falla y las
-  ventanas fijas permiten hasta el doble en el borde.
+- 10 records: 4 from round 1 rejected (fixed), 6 `needs_validation`; no
+  `confirmed` in the audit.
+- Resolved with a test and fixed: 2 (normalization of the redirect after
+  sign-in; rate-limit quotas spent with an agent token).
+- Still pending on the owner: 4 (the 2 from round 1 and 2 about resources:
+  reports RPC periods and direct write volume; see known risks and the
+  checklist).
+- Hardening without its own finding:
+  - an agent token without `session_id` no longer passes
+    `mcp_agent_allowed`;
+  - `undo_import` only touches rows of the import's workspace;
+  - budgets, debts, debt entries, goals, contributions and recurring
+    expenses no longer accept writes in a business marked for deletion;
+  - a cap of 2,000 new categories in `import_recurring_expenses`;
+  - a 1 MB cap on the `/api/mcp` body (413);
+  - a catalog test requires the four agent policies on every table with
+    RLS;
+  - a fixed CI runner (`ubuntu-24.04`) and a 7-day cooldown in Dependabot
+    for npm.
+- Left as notes, without change: `'unsafe-inline'` in `script-src` (the CSP
+  has no nonce on purpose), the limiter lets requests through if the RPC
+  fails and fixed windows allow up to double at the edge.
 
-### Ronda 3
+### Round 3
 
-- 13 registros: 2 de la ronda 2 rechazados (arreglados), 11
-  `needs_validation`; ningún `confirmed` en la auditoría.
-- Resueltos con test y arreglados: 7.
-  - Cuotas de manejo: el job diario ya no cobra desde una fecha que el
-    usuario puso hacia atrás.
-  - Purga de empresas: una referencia de otro espacio ya no la frena para
-    todos, y una categoría ya no cambia de espacio.
-  - Log de deshacer del MCP: un agente ya no puede reescribirlo.
-  - Cupo del MCP: cada agente tiene el suyo.
-  - Rate limit: un rechazo de permiso ya no abre el cupo, y las rutas con
-    cookie rechazan el token de un agente.
-  - Consentimiento OAuth: con un token de agente en la cookie ya no se
-    aprueban ni revocan permisos.
-- Mitigado en la app, con validación pendiente del dueño: 1 (la pantalla de
-  consentimiento muestra el destino del permiso y propone solo lectura).
-- Siguen pendientes del dueño: 4.
-  - Cambio de contraseña o de email directo en Supabase Auth.
-  - Vinculación de identidades sin confirmar el email.
-  - Periodos de las RPC de reportes.
-  - Volumen de escrituras directas.
-- Quedan como notas, sin cambio:
-  - el cuerpo del MCP sin `Content-Length` se lee completo antes del tope;
-  - `profiles` no tiene permisos por columna (solo afecta la fila propia);
-  - las purgas de cuentas y del MCP no aíslan fila por fila (no se encontró
-    una fila que un usuario pueda envenenar);
-  - `has_password` no pasa por `mcp_agent_allowed`.
+- 13 records: 2 from round 2 rejected (fixed), 11 `needs_validation`; no
+  `confirmed` in the audit.
+- Resolved with a test and fixed: 7.
+  - Maintenance fees: the daily job no longer charges from a date the user
+    moved backwards.
+  - Business purge: a reference from another workspace no longer stops it
+    for everyone, and a category can no longer change workspace.
+  - MCP undo log: an agent can no longer rewrite it.
+  - MCP quota: each agent has its own.
+  - Rate limit: a permission rejection no longer opens the quota, and
+    cookie routes reject an agent's token.
+  - OAuth consent: with an agent token in the cookie, grants can no longer
+    be approved or revoked.
+- Mitigated in the app, with validation pending on the owner: 1 (the consent
+  screen shows the grant's destination and proposes read-only).
+- Still pending on the owner: 4.
+  - Password or email change directly in Supabase Auth.
+  - Identity linking without email confirmation.
+  - Reports RPC periods.
+  - Direct write volume.
+- Left as notes, without change:
+  - the MCP body without `Content-Length` is read in full before the cap;
+  - `profiles` has no per-column grants (it only affects the user's own
+    row);
+  - the account and MCP purges don't isolate row by row (no row a user can
+    poison was found);
+  - `has_password` doesn't go through `mcp_agent_allowed`.

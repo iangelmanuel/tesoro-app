@@ -64,6 +64,9 @@ pnpm dev
 > Usa siempre un proyecto de Supabase **de desarrollo**, nunca el de
 > producción, y datos de prueba en lugar de tus finanzas reales.
 
+Las migraciones, la configuración de Auth y los proveedores OAuth están en
+[docs/instalacion.md](docs/instalacion.md).
+
 ## 🎨 Estándares de código
 
 ### Herramientas

@@ -34,7 +34,7 @@ export const SITE = {
     issues: "https://github.com/iangelmanuel/tesoro-app/issues",
     security: "https://github.com/iangelmanuel/tesoro-app/security",
     contributing:
-      "https://github.com/iangelmanuel/tesoro-app/blob/master/CONTRIBUTING.md"
+      "https://github.com/iangelmanuel/tesoro-app/blob/main/CONTRIBUTING.md"
   },
 
   // URL base (NEXT_PUBLIC_SITE_URL), locale, zona horaria y moneda por defecto

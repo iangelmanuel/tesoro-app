@@ -32,7 +32,7 @@ Don't report them in a public issue: follow [SECURITY.md](SECURITY.md).
    `pnpm test`
 6. **Commit** following [Conventional Commits](#-commit-structure)
 7. **Push** your branch (`git push origin feat/my-feature`)
-8. **Open** a Pull Request against `master`
+8. **Open** a Pull Request against `main`
 
 ## 📋 Development environment
 

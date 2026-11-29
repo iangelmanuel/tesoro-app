@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks for reporting. **Don't include real financial data, keys or tokens.**
-        If it's a vulnerability, don't open an issue: follow [SECURITY.md](https://github.com/iangelmanuel/tesoro-app/blob/master/SECURITY.md).
+        If it's a vulnerability, don't open an issue: follow [SECURITY.md](https://github.com/iangelmanuel/tesoro-app/blob/main/SECURITY.md).
   - type: textarea
     id: description
     attributes:

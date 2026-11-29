@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The default branch is now `main`** (was `master`). CI runs on `main`, and the README badge, contributing guide, security policy, installation guide, bug report template and `SITE` links point to it. GitHub redirects old `master` links.
+
 ## [1.0.0] — 2026-11-29
 
 First stable release. Tesoro covers the _Personal_ and _Business_ workspaces end to end: movements, accounts and transfers, budgets, goals, debts and cards, recurring incomes and expenses, charts, reports, financial score and recommendations, Excel/CSV import, Excel/CSV/PDF export and an MCP server for AI agents. This release publishes it (SPEC 59): a green CI, a new README and support links.

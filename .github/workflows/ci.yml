@@ -8,11 +8,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# `master` stays only for the move to `main`: the PR that renames the branch
+# runs on `master`, and after the rename only `main` exists
 on:
   push:
-    branches: [master]
+    branches: [main, master]
   pull_request:
-    branches: [master]
+    branches: [main, master]
   workflow_dispatch:
 
 # Actions pinned by commit SHA (with the tag in the comment). Dependabot

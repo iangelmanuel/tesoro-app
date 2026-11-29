@@ -92,7 +92,7 @@ Without them, email and password sign-up works the same.
 
 ## Branch protection (suggestion)
 
-On your own fork, it's worth marking the CI checks on `master` as required
+On your own fork, it's worth marking the CI checks on `main` as required
 in GitHub's **Settings → Branches**: `quality (check)`, `quality (eslint)`,
 `quality (prettier:check)`, `quality (test)`, `audit` and `build`. It isn't
 automated from the repo.

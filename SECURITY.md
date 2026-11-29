@@ -115,7 +115,7 @@ We thank those who research and report responsibly:
 
 - **Input validation** on the server for every piece of data that comes from
   the user.
-- **Code review** before every merge to `master`.
+- **Code review** before every merge to `main`.
 - **Static analysis** with ESLint and type checking with TypeScript in CI;
   GitHub Actions are pinned by SHA with read-only permissions.
 - **HTTPS** for every connection.

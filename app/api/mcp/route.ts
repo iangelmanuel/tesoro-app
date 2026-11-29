@@ -1,8 +1,15 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"
 import { authenticateMcpRequest, jsonError } from "@/features/mcp/auth"
 import { loadMcpContext } from "@/features/mcp/context"
-import { hitRateLimit } from "@/features/mcp/rate-limit"
+import {
+  BATCH_NOT_SUPPORTED,
+  BODY_TOO_LARGE,
+  isJsonRpcBatch,
+  rateLimitedResponse,
+  readMcpBody
+} from "@/features/mcp/request-body"
 import { createMcpServer, readOnlyCallResponse } from "@/features/mcp/server"
+import { consumeRateLimit } from "@/features/rate-limits/service"
 import { runWithSupabaseClient } from "@/libs/supabase/server"
 
 // Endpoint MCP (SPEC 34): Streamable HTTP sin estado. POST atiende JSON-RPC
@@ -25,21 +32,35 @@ export async function POST(request: Request) {
     return auth.response
   }
 
-  const retryAfter = await hitRateLimit(auth.identity.supabase)
-  if (retryAfter !== null) {
-    return jsonError(429, "Demasiadas llamadas. Espera un momento.", {
-      "Retry-After": String(retryAfter)
+  // El cuerpo se lee de una copia; el transporte lee el original
+  const read = await readMcpBody(request)
+  if (!read.ok) {
+    return Response.json(BODY_TOO_LARGE, {
+      status: 413,
+      headers: { "Cache-Control": "no-store" }
     })
+  }
+  const body = read.body
+
+  // Un lote correría varias tools con un solo cupo del rate limit
+  if (isJsonRpcBatch(body)) {
+    return Response.json(BATCH_NOT_SUPPORTED, {
+      status: 400,
+      headers: { "Cache-Control": "no-store" }
+    })
+  }
+
+  // Cupo por usuario (SPEC 58). A una llamada de tool le responde el error
+  // de la tool; a lo demás, 429
+  const limit = await consumeRateLimit(auth.identity.supabase, "mcp")
+  if (!limit.ok) {
+    return rateLimitedResponse(body, limit)
   }
 
   const ctx = await loadMcpContext(auth.identity)
 
-  // Solo lectura: una llamada a una escritura responde el error del spec. El
-  // cuerpo se lee de una copia; el transporte lee el original
-  const body: unknown = await request
-    .clone()
-    .json()
-    .catch(() => undefined)
+  // Solo lectura: una llamada a una escritura responde el error del spec
+
   const readOnly = readOnlyCallResponse(ctx, body)
   if (readOnly) {
     return readOnly

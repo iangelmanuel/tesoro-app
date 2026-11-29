@@ -12,7 +12,7 @@ cero ni conecta bancos: se alimenta de los registros que el usuario introduce
 (ingresos, gastos, deudas, metas) y a partir de ellos genera gráficas claras,
 recomendaciones y un score de salud financiera.
 
-Estado: **v0.4.0**. La app está construida (ver `README.md#hoja-de-ruta`,
+Estado: **v0.5.0**. La app está construida (ver `README.md#hoja-de-ruta`,
 `docs/producto.md` y `specs/`):
 
 1. Landing (`/`), legales (`/legal/*`) y guía del MCP (`/mcp`)
@@ -33,7 +33,7 @@ definan detalles, por ejemplo los factores y pesos del score.
 
 ## Comandos
 
-Usa pnpm **12.18.0** (`packageManager`) con Node ≥ 24.19.0. Si el pnpm global
+Usa pnpm **12.18.0** (`packageManager`) con Node ≥ 26.13.0. Si el pnpm global
 de la máquina es más viejo, antepone `npx -y pnpm@12.18.0`.
 
 ```bash
@@ -198,8 +198,28 @@ líneas por archivo. Queries y servicios llevan `import "server-only"`.
   `tools/write/references.ts`). Una tabla nueva en el log va en
   `SNAPSHOT_TABLES` y en el `check` de `mcp_operation_rows.table_name`; las
   asignaciones (`debt_entry_allocations`, `recurring_income_allocations`) las
-  restaura undo al final, por padre. `/api/mcp` y `/.well-known/*` no pasan
+  restaura undo al final, por padre. Un agente solo registra operaciones con
+  su propio `client_id`, no edita las filas del log y de una operación solo
+  cambia el estado a revertida o fallida (SPEC 58). `/api/mcp` y `/.well-known/*` no pasan
   por `updateSession` (matcher de `proxy.ts`).
+- **Seguridad** (SPEC 58, guía en `docs/seguridad.md`: modelo de amenazas,
+  checklist del panel de Supabase y resumen de las auditorías, sin detalle
+  de hallazgos):
+  - Cabeceras en `src/libs/security-headers.ts` (aplicadas por
+    `next.config.ts`): CSP estática **sin nonce** (rompería
+    `cacheComponents`), HSTS, `nosniff`, `Referrer-Policy`,
+    `Permissions-Policy` y `X-Frame-Options`. Un origen externo nuevo se
+    agrega ahí y en su test.
+  - Rate limiting por usuario en Postgres: `consume_rate_limit` (clave
+    `auth.uid()`, ámbitos fijos; un agente cuenta en su propio cupo `mcp`)
+    con los límites en `src/config/rate-limits.ts` y el helper
+    `consumeRateLimit` (`src/features/rate-limits/service.ts`) en
+    `/api/mcp`, `/api/export`, `/api/quick-actions/form-data` y las actions
+    de importar. Una ruta o action costosa nueva lleva el suyo.
+  - `proxy.ts` responde 401 si la cookie trae un token de agente
+    (`client_id`): ese token solo vale en `/api/mcp`.
+  - El detalle de cada ronda de auditoría vive fuera del repo
+    (`~/security-audit-skill/tesoro-app/run-N/`); el repo es público.
 - `app/` contiene solo rutas. El resto del código vive en `src/` (alias
   `@/*` → `./src/*`). Estilos globales en `src/styles/globals.css` (Tailwind
   4, cargado vía `@tailwindcss/turbopack` en `next.config.ts`).
@@ -358,13 +378,18 @@ líneas por archivo. Queries y servicios llevan `import "server-only"`.
 - Storage: bucket público `avatars` (1 MB, solo WebP), escritura solo en la
   carpeta `<user_id>/`. Postgres no borra archivos de Storage: se borran desde
   las actions con la sesión del usuario.
-- `pg_cron` corre tres jobs diarios:
+- `pg_cron` corre cinco jobs diarios:
   - `purge-deleted-accounts` borra las cuentas marcadas para borrar hace más
     de 30 días (`raw_app_meta_data.deletion_requested_at`);
   - `purge-deleted-workspaces` borra las empresas marcadas hace más de 30 días
     (`workspaces.deletion_requested_at`);
   - `purge-mcp-operations` borra las operaciones del MCP de más de 30 días
-    (ventana para revertir).
+    (ventana para revertir);
+  - `charge-card-fees` genera las cuotas de manejo vencidas de las tarjetas
+    (el cursor `fee_charged_through` solo avanza);
+  - `purge-rate-limits` borra las ventanas de rate limit de más de un día.
+    Los jobs que recorren filas de todos los usuarios aíslan cada una con un
+    bloque `exception`: una fila que falle no frena las demás.
 - Servidor OAuth 2.1 de Supabase activo (Authentication → OAuth Server, ruta
   `/oauth/consent`, registro dinámico; `[auth.oauth_server]` en
   `config.toml`). Las claves de firma JWT son asimétricas (ES256).

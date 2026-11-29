@@ -723,24 +723,6 @@ export type Database = {
           }
         ]
       }
-      mcp_rate_limits: {
-        Row: {
-          count: number
-          user_id: string
-          window_start: string
-        }
-        Insert: {
-          count?: number
-          user_id: string
-          window_start: string
-        }
-        Update: {
-          count?: number
-          user_id?: string
-          window_start?: string
-        }
-        Relationships: []
-      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -768,6 +750,27 @@ export type Database = {
           hide_amounts?: boolean
           id?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      rate_limits: {
+        Row: {
+          hits: number
+          scope: string
+          user_id: string
+          window_start: string
+        }
+        Insert: {
+          hits?: number
+          scope: string
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          hits?: number
+          scope?: string
+          user_id?: string
+          window_start?: string
         }
         Relationships: []
       }
@@ -1430,6 +1433,10 @@ export type Database = {
         }[]
       }
       charge_card_fees: { Args: never; Returns: undefined }
+      consume_rate_limit: {
+        Args: { p_limit: number; p_scope: string; p_window_seconds: number }
+        Returns: boolean
+      }
       counterparty_totals: {
         Args: {
           p_from: string
@@ -1590,13 +1597,12 @@ export type Database = {
         Args: { p_workspace_id: string }
         Returns: boolean
       }
+      mcp_agent_allowed: { Args: { p_write: boolean }; Returns: boolean }
+      mcp_agent_client_id: { Args: never; Returns: string }
       mcp_entity_label: { Args: { p_table: string }; Returns: string }
-      mcp_hit_rate_limit: {
-        Args: never
-        Returns: {
-          allowed: boolean
-          retry_after: number
-        }[]
+      mcp_operation_open_for_agent: {
+        Args: { p_operation_id: string }
+        Returns: boolean
       }
       mcp_row_references: {
         Args: { p_exclude?: string[]; p_id: string; p_table: string }
@@ -1644,6 +1650,7 @@ export type Database = {
       purge_deleted_accounts: { Args: never; Returns: number }
       purge_deleted_workspaces: { Args: never; Returns: number }
       purge_mcp_operations: { Args: never; Returns: number }
+      purge_rate_limits: { Args: never; Returns: number }
       reallocate_debt_entry: {
         Args: { p_entry_id: string }
         Returns: {

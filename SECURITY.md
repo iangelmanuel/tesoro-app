@@ -7,12 +7,12 @@ seguridad en serio y agradecemos cualquier reporte responsable.
 
 | Versión | Soportada          |
 | ------- | ------------------ |
-| 0.4.x   | :white_check_mark: |
-| < 0.4   | :x:                |
+| 0.5.x   | :white_check_mark: |
+| < 0.5   | :x:                |
 
-**Versión actual**: 0.4.0 — cierre de la serie de rendimiento (base de
-datos, bundle, render del dashboard, landing y métricas de campo con
-Vercel Speed Insights).
+**Versión actual**: 0.5.0 — auditoría de seguridad en tres rondas y
+endurecimiento: cabeceras de seguridad, rate limiting por usuario, autoridad
+de los agentes MCP en la base de datos y CI endurecido (SPEC 58).
 
 ## Reportar una vulnerabilidad
 
@@ -68,19 +68,63 @@ Agradecemos a quienes investigan y reportan de forma responsable:
   al navegador ni se guarda en el repositorio.
 - **Autenticación**: gestionada por Supabase Auth; las sesiones se validan en
   el servidor antes de acceder a datos.
+- **Jobs programados** (`pg_cron`): los que recorren filas de todos los
+  usuarios aíslan cada una, así una fila no frena el trabajo de los demás.
+
+### 🤖 Agentes de IA (MCP)
+
+- Los agentes se conectan con OAuth 2.1 y cada uno tiene su propio permiso
+  (solo lectura o escritura), que la base de datos aplica con políticas
+  restrictivas, no solo el endpoint.
+- Un agente revocado deja de leer y escribir al instante; no puede borrar la
+  cuenta ni la empresa, subir avatares, subirse el permiso ni reescribir el
+  historial de deshacer.
+- El token de un agente solo vale en `/api/mcp`: el resto de la app lo
+  rechaza.
+
+### 🧱 Cabeceras HTTP
+
+- `Content-Security-Policy` estática con `frame-ancestors 'none'`,
+  `object-src 'none'` y orígenes externos explícitos. No lleva nonce para no
+  romper el prerenderizado; por eso `script-src` permite los scripts en
+  línea de Next.
+- `Strict-Transport-Security` (2 años, `includeSubDomains`, `preload`),
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy:
+strict-origin-when-cross-origin`, `Permissions-Policy` sin cámara,
+  micrófono, geolocalización ni pagos y `X-Frame-Options: DENY`.
+
+### 🚦 Rate limiting
+
+- Límites por usuario en Postgres para el MCP, exportar, importar y los
+  datos de los accesos rápidos (`src/config/rate-limits.ts`). Al pasarse, la
+  app responde `429` con `Retry-After`.
+- Cada agente tiene su propio cupo; el login y el registro usan los límites
+  de Supabase Auth.
+
+### 🔎 Auditorías
+
+- Tres rondas de la skill `security-audit` de Cloudflare (SPEC 58), cada
+  una con verificación independiente de los hallazgos. Cada arreglo lleva un
+  test de regresión (pgTAP o Vitest).
+- El resumen, sin pasos de explotación, está en
+  [`docs/seguridad.md`](docs/seguridad.md). El detalle de los hallazgos no se
+  publica en el repositorio.
 
 ### 🛡️ Desarrollo
 
 - **Validación de entradas** en servidor para todo dato que llega del usuario.
-- **Revisión de código** antes de cada merge a `main`.
+- **Revisión de código** antes de cada merge a `master`.
 - **Análisis estático** con ESLint y verificación de tipos con TypeScript en
-  CI.
+  CI; las GitHub Actions van fijadas por SHA con permisos de solo lectura.
 - **HTTPS** en todas las comunicaciones.
 
 ### 📦 Dependencias
 
-- **Dependabot** para actualizaciones y alertas de seguridad.
-- **`pnpm audit`** de forma periódica.
+- **Dependabot** para actualizaciones y alertas de seguridad (npm, con una
+  espera de 7 días, y GitHub Actions).
+- **`pnpm audit --prod --audit-level high`** en cada CI: falla con una
+  vulnerabilidad alta o crítica.
+- **Versiones exactas** en `package.json` y lockfile sincronizado.
 - **Dependencias mínimas**: solo los paquetes necesarios.
 
 ### 🔑 Variables de entorno
@@ -123,4 +167,4 @@ Para vulnerabilidades críticas con riesgo inmediato usa el asunto
 
 ¡Gracias por ayudar a mantener Tesoro y a sus usuarios seguros! 🙏
 
-_Última actualización: 29 de octubre de 2026_
+_Última actualización: 28 de noviembre de 2026_

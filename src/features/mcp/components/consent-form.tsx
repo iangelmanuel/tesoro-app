@@ -18,7 +18,8 @@ interface ConsentFormProps {
 // Acceso (Leer y escribir | Solo lectura) y los botones Autorizar y Cancelar.
 // Cancelar va en su propio formulario: no envía el acceso
 export function ConsentForm({ authorizationId }: ConsentFormProps) {
-  const [access, setAccess] = useState<McpAccess>("write")
+  // Solo lectura por defecto (SPEC 58): escribir se elige a propósito
+  const [access, setAccess] = useState<McpAccess>("read")
   const [approveState, approveAction, approving] = useActionState<
     ConsentFormState,
     FormData

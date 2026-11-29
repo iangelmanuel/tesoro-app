@@ -11,7 +11,12 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   over_request_rate_limit:
     "Demasiados intentos. Espera unos minutos y vuelve a intentarlo",
   over_email_send_rate_limit:
-    "Demasiados intentos. Espera unos minutos y vuelve a intentarlo"
+    "Demasiados intentos. Espera unos minutos y vuelve a intentarlo",
+  // Cambio de contraseña con una sesión vieja (secure_password_change)
+  reauthentication_needed:
+    "Por seguridad, cierra sesión, vuelve a entrar y repite el cambio",
+  reauthentication_not_valid:
+    "Por seguridad, cierra sesión, vuelve a entrar y repite el cambio"
 }
 
 const DEFAULT_ERROR_MESSAGE = "Ocurrió un error inesperado. Intenta de nuevo"

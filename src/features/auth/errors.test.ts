@@ -17,6 +17,15 @@ describe("translateAuthError", () => {
     )
   })
 
+  it("pide volver a entrar cuando Supabase exige reautenticar", () => {
+    const message =
+      "Por seguridad, cierra sesión, vuelve a entrar y repite el cambio"
+    expect(translateAuthError(error("reauthentication_needed"))).toBe(message)
+    expect(translateAuthError(error("reauthentication_not_valid"))).toBe(
+      message
+    )
+  })
+
   it("sin código o desconocido, el genérico", () => {
     const generic = "Ocurrió un error inesperado. Intenta de nuevo"
     expect(translateAuthError(error(undefined))).toBe(generic)

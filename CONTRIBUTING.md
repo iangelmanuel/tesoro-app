@@ -38,7 +38,7 @@ No las reportes en un issue público: sigue [SECURITY.md](SECURITY.md).
 
 ### Prerrequisitos
 
-- **Node.js** ≥ 24.19.0
+- **Node.js** ≥ 26.13.0
 - **pnpm** ≥ 12.16.1
 - **Git**
 - Un proyecto de [Supabase](https://supabase.com/dashboard) para desarrollo

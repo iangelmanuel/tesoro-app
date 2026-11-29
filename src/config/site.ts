@@ -1,3 +1,5 @@
+import { RATE_LIMITS } from "./rate-limits"
+
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
 ).replace(/\/$/, "")
@@ -12,7 +14,7 @@ export const SITE = {
       "Gestor y recomendador de finanzas personales y empresariales. Registra tus movimientos y Tesoro los convierte en gráficas claras, recomendaciones accionables y un score de salud financiera.",
     slogan: "Tus finanzas, claras desde el primer registro.",
     founded: 2026,
-    version: "0.4.0",
+    version: "0.5.0",
     license: "MIT",
     openSource: true
   },
@@ -183,7 +185,7 @@ export const SITE = {
     bulkLimit: 200,
     // Filas por import_statement (SPEC 43), igual al tope de row_count del log
     statementLimit: 400,
-    rateLimitPerMinute: 120,
+    rateLimitPerMinute: RATE_LIMITS.mcp.limit,
     undoWindowDays: 30
   },
 

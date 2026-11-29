@@ -403,7 +403,11 @@ select rls_test.observe();
 
 reset role;
 
--- Matriz esperada (acceso de hoy). Formato: tabla, espacio, operación, resultado
+-- Matriz esperada. Formato: tabla, espacio, operación, resultado. Desde la
+-- ronda 2 de SPEC 58 ninguna tabla recibe escrituras en la empresa marcada
+-- (a_marked_ws): antes budgets, debts, debt_entries, goal_contributions,
+-- recurring_expenses y savings_goals las aceptaban. mcp_operations es el log
+-- del MCP y sigue con el dueño.
 create table rls_test.expected (
   table_name text not null,
   ws text not null,
@@ -440,9 +444,9 @@ insert into rls_test.expected (table_name, ws, op, result) values
   ('accounts', 'b_personal_ws', 'delete', 'none'),
 
   ('budgets', 'a_marked_ws', 'select', 'visible'),
-  ('budgets', 'a_marked_ws', 'insert', '23505'),
-  ('budgets', 'a_marked_ws', 'update', 'ok'),
-  ('budgets', 'a_marked_ws', 'delete', 'ok'),
+  ('budgets', 'a_marked_ws', 'insert', '42501'),
+  ('budgets', 'a_marked_ws', 'update', 'none'),
+  ('budgets', 'a_marked_ws', 'delete', 'none'),
   ('budgets', 'a_personal_ws', 'select', 'visible'),
   ('budgets', 'a_personal_ws', 'insert', '23505'),
   ('budgets', 'a_personal_ws', 'update', 'ok'),
@@ -479,9 +483,9 @@ insert into rls_test.expected (table_name, ws, op, result) values
   ('categories', 'b_personal_ws', 'delete', 'none'),
 
   ('debt_entries', 'a_marked_ws', 'select', 'visible'),
-  ('debt_entries', 'a_marked_ws', 'insert', 'ok'),
-  ('debt_entries', 'a_marked_ws', 'update', 'ok'),
-  ('debt_entries', 'a_marked_ws', 'delete', 'ok'),
+  ('debt_entries', 'a_marked_ws', 'insert', '23514'),
+  ('debt_entries', 'a_marked_ws', 'update', 'none'),
+  ('debt_entries', 'a_marked_ws', 'delete', 'none'),
   ('debt_entries', 'a_personal_ws', 'select', 'visible'),
   ('debt_entries', 'a_personal_ws', 'insert', 'ok'),
   ('debt_entries', 'a_personal_ws', 'update', 'ok'),
@@ -505,8 +509,8 @@ insert into rls_test.expected (table_name, ws, op, result) values
   ('debt_entry_allocations', 'b_personal_ws', 'delete', 'none'),
 
   ('debts', 'a_marked_ws', 'select', 'visible'),
-  ('debts', 'a_marked_ws', 'insert', 'ok'),
-  ('debts', 'a_marked_ws', 'update', 'ok'),
+  ('debts', 'a_marked_ws', 'insert', '42501'),
+  ('debts', 'a_marked_ws', 'update', 'none'),
   ('debts', 'a_marked_ws', 'delete', 'none'),
   ('debts', 'a_personal_ws', 'select', 'visible'),
   ('debts', 'a_personal_ws', 'insert', 'ok'),
@@ -531,9 +535,9 @@ insert into rls_test.expected (table_name, ws, op, result) values
   ('dismissed_recommendations', 'b_personal_ws', 'delete', 'none'),
 
   ('goal_contributions', 'a_marked_ws', 'select', 'visible'),
-  ('goal_contributions', 'a_marked_ws', 'insert', 'ok'),
-  ('goal_contributions', 'a_marked_ws', 'update', 'ok'),
-  ('goal_contributions', 'a_marked_ws', 'delete', 'ok'),
+  ('goal_contributions', 'a_marked_ws', 'insert', '23514'),
+  ('goal_contributions', 'a_marked_ws', 'update', 'none'),
+  ('goal_contributions', 'a_marked_ws', 'delete', 'none'),
   ('goal_contributions', 'a_personal_ws', 'select', 'visible'),
   ('goal_contributions', 'a_personal_ws', 'insert', 'ok'),
   ('goal_contributions', 'a_personal_ws', 'update', 'ok'),
@@ -583,9 +587,9 @@ insert into rls_test.expected (table_name, ws, op, result) values
   ('receivable_installment_history', 'b_personal_ws', 'delete', 'none'),
 
   ('recurring_expenses', 'a_marked_ws', 'select', 'visible'),
-  ('recurring_expenses', 'a_marked_ws', 'insert', 'ok'),
-  ('recurring_expenses', 'a_marked_ws', 'update', 'ok'),
-  ('recurring_expenses', 'a_marked_ws', 'delete', 'ok'),
+  ('recurring_expenses', 'a_marked_ws', 'insert', '42501'),
+  ('recurring_expenses', 'a_marked_ws', 'update', 'none'),
+  ('recurring_expenses', 'a_marked_ws', 'delete', 'none'),
   ('recurring_expenses', 'a_personal_ws', 'select', 'visible'),
   ('recurring_expenses', 'a_personal_ws', 'insert', 'ok'),
   ('recurring_expenses', 'a_personal_ws', 'update', 'ok'),
@@ -622,8 +626,8 @@ insert into rls_test.expected (table_name, ws, op, result) values
   ('recurring_incomes', 'b_personal_ws', 'delete', 'none'),
 
   ('savings_goals', 'a_marked_ws', 'select', 'visible'),
-  ('savings_goals', 'a_marked_ws', 'insert', 'ok'),
-  ('savings_goals', 'a_marked_ws', 'update', 'ok'),
+  ('savings_goals', 'a_marked_ws', 'insert', '42501'),
+  ('savings_goals', 'a_marked_ws', 'update', 'none'),
   ('savings_goals', 'a_marked_ws', 'delete', 'none'),
   ('savings_goals', 'a_personal_ws', 'select', 'visible'),
   ('savings_goals', 'a_personal_ws', 'insert', 'ok'),

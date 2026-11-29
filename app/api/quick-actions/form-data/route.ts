@@ -1,4 +1,8 @@
 import { getQuickActionsFormData } from "@/components/dashboard/quick-actions/form-data-query"
+import {
+  consumeRateLimit,
+  tooManyRequests
+} from "@/features/rate-limits/service"
 import { createClient } from "@/libs/supabase/server"
 
 // Datos de los formularios de los accesos rápidos de Personal (SPEC 57):
@@ -21,6 +25,11 @@ export async function GET() {
 
   if (!user) {
     return noStore({ error: "Inicia sesión para ver tus datos" }, 401)
+  }
+
+  const limit = await consumeRateLimit(supabase, "quick-actions-data")
+  if (!limit.ok) {
+    return tooManyRequests(limit)
   }
 
   return noStore(await getQuickActionsFormData())

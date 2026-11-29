@@ -1,5 +1,6 @@
 "use server"
 
+import { consumeRateLimit } from "@/features/rate-limits/service"
 import { getPersonalWorkspace } from "@/features/workspaces/queries"
 import { revalidatePersonalPages } from "@/features/workspaces/revalidate"
 import { createClient } from "@/libs/supabase/server"
@@ -19,6 +20,13 @@ export async function confirmImport(
   }
 
   const supabase = await createClient()
+
+  // Cupo por usuario (SPEC 58)
+  const limit = await consumeRateLimit(supabase, "import")
+  if (!limit.ok) {
+    return { error: limit.message }
+  }
+
   const result = await importTransactionsRecord(
     supabase,
     getPersonalWorkspace,

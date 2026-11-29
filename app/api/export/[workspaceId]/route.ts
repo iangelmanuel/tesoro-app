@@ -10,6 +10,10 @@ import {
   parsePdfOptions
 } from "@/features/exports/range"
 import { buildWorkbook } from "@/features/exports/workbook/build-workbook"
+import {
+  consumeRateLimit,
+  tooManyRequests
+} from "@/features/rate-limits/service"
 import { findWorkspace } from "@/features/workspaces/queries"
 import { todayISO } from "@/libs/dates"
 import { createClient } from "@/libs/supabase/server"
@@ -44,6 +48,12 @@ export async function GET(
 
   if (!user) {
     return jsonError(401, "Inicia sesión para exportar tus datos")
+  }
+
+  // Generar el archivo es caro en CPU: cupo por usuario (SPEC 58)
+  const limit = await consumeRateLimit(supabase, "export")
+  if (!limit.ok) {
+    return tooManyRequests(limit)
   }
 
   // RLS solo devuelve los espacios del dueño: uno ajeno o inexistente es null

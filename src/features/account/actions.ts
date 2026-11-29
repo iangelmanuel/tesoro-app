@@ -206,8 +206,11 @@ export async function changePassword(
       : { error: translateAuthError(signInError) }
   }
 
+  // current_password: si el proyecto exige la contraseña actual al cambiarla,
+  // Supabase Auth la verifica también del lado del servidor
   const { error } = await supabase.auth.updateUser({
-    password: parsed.data.password
+    password: parsed.data.password,
+    current_password: parsed.data.currentPassword
   })
 
   if (error) {

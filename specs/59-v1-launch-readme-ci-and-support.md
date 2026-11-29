@@ -187,10 +187,10 @@ buy_me_a_coffee: iangelmanuel
 ## Criterios de aceptación
 
 - [ ] El run de CI del PR y el de `master` tras el merge terminan en verde con los seis jobs: `quality (check)`, `quality (eslint)`, `quality (prettier:check)`, `quality (test)`, `audit` y `build` (ninguno saltado). _(Pendiente: se confirma en el run del PR y en `master` tras el merge.)_
-- [ ] El log de `audit` no tiene `Path Validation Error` y ningún job muestra el aviso de Node 20 deprecado. _(Pendiente: se confirma en el log del run del PR. Las tres actions corren en `node24` según su `action.yml`.)_
+- [x] El log de `audit` no tiene `Path Validation Error` y ningún job muestra el aviso de Node 20 deprecado. _(Run del PR #99: logs y anotaciones sin `Path Validation Error` ni aviso de Node 20.)_
 - [x] Las tres actions van fijadas por SHA de 40 caracteres con su tag en el comentario: `actions/checkout` v7.0.1, `pnpm/action-setup` v6.1.1 y `actions/setup-node` v7.1.0. _(SHA tomados de los PR #91–#93 y comprobados contra los tags; el de `pnpm/action-setup` es el commit del tag anotado.)_
 - [x] El workflow se puede correr a mano desde Actions (`workflow_dispatch`).
-- [ ] El README en GitHub abre con el video demo reproducible inline y, debajo, el póster enlazado a `/#demo`. _(Pendiente: paso manual del dueño, pegar la URL `user-attachments` en el comentario de la cabecera. El póster enlazado a `/#demo` ya está.)_
+- [x] El README en GitHub abre con el video demo reproducible inline y, debajo, el póster enlazado a `/#demo`. _(URL `user-attachments` pegada; el póster enlazado a `/#demo` queda debajo.)_
 - [ ] El README tiene, en este orden, las secciones de §2, el badge de CI en verde y el badge de versión en `1.0.0`. _(Secciones y badge de versión listos; el badge de CI sale en verde cuando corra el workflow.)_
 - [x] La sección `## Recognition` contiene exactamente el badge de XERJ Corpus Hub dado, y la imagen carga.
 - [x] El botón de Buy Me a Coffee del README carga y abre `https://buymeacoffee.com/iangelmanuel`.

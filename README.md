@@ -4,7 +4,7 @@
 
 ### Clear personal and business finances, built from your own records
 
-<!-- Demo video: paste here, alone on its line, the https://github.com/user-attachments/assets/<id> URL of public/videos/demo.mp4 (SPEC 59) -->
+https://github.com/user-attachments/assets/44db9668-874c-4d7c-90c8-a9af04c379ea
 
 [<img src="public/videos/demo-poster.webp" alt="Tesoro demo: the Personal workspace summary with the month's money in, money out and balance, and a chart of money in versus money out over the last six months" width="880">](https://tesoro-app-eosin.vercel.app/#demo)
 

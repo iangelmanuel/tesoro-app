@@ -14,7 +14,7 @@ export const SITE = {
       "Gestor y recomendador de finanzas personales y empresariales. Registra tus movimientos y Tesoro los convierte en gráficas claras, recomendaciones accionables y un score de salud financiera.",
     slogan: "Tus finanzas, claras desde el primer registro.",
     founded: 2026,
-    version: "0.5.0",
+    version: "1.0.0",
     license: "MIT",
     openSource: true
   },
@@ -58,6 +58,12 @@ export const SITE = {
     linkedin: "https://www.linkedin.com/in/iangelmanuel",
     x: "https://x.com/iangelmanuel",
     website: "https://angeldm.dev"
+  },
+
+  // Apoyo al proyecto (README, FUNDING.yml y pie de la landing). No va en
+  // `social`: ese objeto alimenta el `sameAs` del JSON-LD
+  support: {
+    buyMeACoffee: "https://buymeacoffee.com/iangelmanuel"
   },
 
   // Espacios Personal y Empresa: el de por defecto y cómo se presentan

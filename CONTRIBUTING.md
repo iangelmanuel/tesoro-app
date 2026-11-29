@@ -1,126 +1,136 @@
-# Contribuir a Tesoro
+# Contributing to Tesoro
 
-¡Gracias por tu interés en contribuir a este proyecto! 🎉
+Thanks for your interest in contributing to this project! 🎉
 
-## 🚀 Formas de contribuir
+## 🚀 Ways to contribute
 
-### 🐛 Reportar bugs
+### 🐛 Report bugs
 
-- Usa la [pestaña de Issues](https://github.com/iangelmanuel/tesoro-app/issues)
-  con la plantilla **Reporte de bug**
-- Describe el problema claramente e incluye pasos para reproducirlo
-- Menciona tu sistema operativo y navegador
-- **Nunca** incluyas datos financieros reales ni claves en un issue
+- Use the [Issues tab](https://github.com/iangelmanuel/tesoro-app/issues)
+  with the **Bug report** template
+- Describe the problem clearly and include steps to reproduce it
+- Mention your operating system and browser
+- **Never** include real financial data or keys in an issue
 
-### 💡 Sugerir mejoras
+### 💡 Suggest improvements
 
-- Abre un Issue con la plantilla **Solicitud de funcionalidad**
-- Explica qué problema resuelve y por qué sería útil
-- Indica si aplica a _Personal_, _Empresa_ o ambos
+- Open an issue with the **Feature request** template
+- Explain what problem it solves and why it would be useful
+- Say whether it applies to _Personal_, _Business_ or both
 
-### 🔐 Vulnerabilidades
+### 🔐 Vulnerabilities
 
-No las reportes en un issue público: sigue [SECURITY.md](SECURITY.md).
+Don't report them in a public issue: follow [SECURITY.md](SECURITY.md).
 
-### 🛠️ Contribuir con código
+### 🛠️ Contribute code
 
-1. **Fork** el repositorio
-2. **Clona** tu fork localmente
-3. **Crea** una rama (`git checkout -b feat/mi-funcionalidad`)
-4. **Realiza** tus cambios
-5. **Verifica** con `pnpm check`, `pnpm eslint`, `pnpm prettier:check` y
+1. **Fork** the repository
+2. **Clone** your fork locally
+3. **Create** a branch (`git checkout -b feat/my-feature`)
+4. **Make** your changes
+5. **Check** with `pnpm check`, `pnpm eslint`, `pnpm prettier:check` and
    `pnpm test`
-6. **Commit** siguiendo [Conventional Commits](#-estructura-de-commits)
-7. **Push** a tu rama (`git push origin feat/mi-funcionalidad`)
-8. **Abre** un Pull Request hacia `main`
+6. **Commit** following [Conventional Commits](#-commit-structure)
+7. **Push** your branch (`git push origin feat/my-feature`)
+8. **Open** a Pull Request against `master`
 
-## 📋 Entorno de desarrollo
+## 📋 Development environment
 
-### Prerrequisitos
+### Prerequisites
 
 - **Node.js** ≥ 26.13.0
-- **pnpm** ≥ 12.16.1
+- **pnpm** 12.18.0
 - **Git**
-- Un proyecto de [Supabase](https://supabase.com/dashboard) para desarrollo
+- A [Supabase](https://supabase.com/dashboard) project for development
 
-### Configuración
+### Setup
 
 ```bash
-# 1. Fork y clona el repositorio
-git clone https://github.com/tu-usuario/tesoro-app.git
+# 1. Fork and clone the repository
+git clone https://github.com/your-username/tesoro-app.git
 cd tesoro-app
 
-# 2. Configura las variables de entorno
+# 2. Set up the environment variables
 cp .env.example .env.local
-# Edita .env.local con la URL y la clave publicable de tu proyecto de Supabase
+# Edit .env.local with the URL and publishable key of your Supabase project
 
-# 3. Instala las dependencias
+# 3. Install the dependencies
 pnpm install
 
-# 4. Inicia el servidor de desarrollo
+# 4. Start the development server
 pnpm dev
 ```
 
-> Usa siempre un proyecto de Supabase **de desarrollo**, nunca el de
-> producción, y datos de prueba en lugar de tus finanzas reales.
+> Always use a **development** Supabase project, never the production one,
+> and test data instead of your real finances.
 
-## 🎨 Estándares de código
+Migrations, Auth settings and the OAuth providers are in
+[docs/installation.md](docs/installation.md).
 
-### Herramientas
+## 🎨 Code standards
 
-- **TypeScript** en modo `strict`: tipado estático requerido
-- **ESLint** (`eslint-config-next` + `eslint-config-prettier`), con las
-  fronteras de capas y paquetes, los nombres en kebab-case y el aviso de
-  400 líneas por archivo
-- **Prettier** con orden de imports y clases de Tailwind automáticos
-- **Vitest** para la lógica pura, con `*.test.ts` junto al módulo
+### Tools
+
+- **TypeScript** in `strict` mode: static typing required
+- **ESLint** (`eslint-config-next` + `eslint-config-prettier`), with the
+  layer and package boundaries, kebab-case file names and the 400-lines-per-file
+  warning
+- **Prettier** with automatic import and Tailwind class ordering
+- **Vitest** for pure logic, with `*.test.ts` next to the module
 
 ```bash
-pnpm check            # tipos
+pnpm check            # types
 pnpm eslint           # lint
-pnpm prettier:check   # formato
-pnpm prettier         # formatea
+pnpm prettier:check   # formatting
+pnpm prettier         # format
 pnpm test             # tests
 ```
 
-### Arquitectura
+### Architecture
 
-Antes de agregar código, lee [docs/arquitectura.md](docs/arquitectura.md):
-dónde va cada archivo, la dirección de las dependencias, la anatomía de una
-feature, los nombres, los tests y la lista de chequeo de PR.
+Before adding code, read [docs/architecture.md](docs/architecture.md): where
+each file goes, the direction of dependencies, the anatomy of a feature,
+naming, tests and the PR checklist.
 
-### Convenciones de naming
+### Language
 
-- **Archivos**: kebab-case (`transaction-list.tsx`)
-- **Componentes**: PascalCase (`TransactionList`)
-- **Variables y funciones**: camelCase (`monthlyBalance`)
-- **Constantes**: UPPER_SNAKE_CASE (`MAX_CATEGORIES`)
-- **Rutas**: kebab-case (`/sign-in`)
-- **Tablas y columnas SQL**: snake_case (`workspace_id`)
+- **English**: documentation, specs, commits, PRs, issues and code comments.
+- **Spanish (`es-CO`)**: the app interface and every text the user sees,
+  until i18n arrives.
+- Older Spanish comments are translated when you touch the file.
 
-### Configuración centralizada
+### Naming conventions
 
-Los datos de marca, rutas y SEO viven en `src/config/site.ts` (`SITE`). No
-dupliques textos de marca, URLs o metadatos en componentes: léelos de `SITE`.
-Para la metadata de cada página usa `buildMetadata()` de `src/libs/seo.ts`.
+- **Files**: kebab-case (`transaction-list.tsx`)
+- **Components**: PascalCase (`TransactionList`)
+- **Variables and functions**: camelCase (`monthlyBalance`)
+- **Constants**: UPPER_SNAKE_CASE (`MAX_CATEGORIES`)
+- **Routes**: kebab-case (`/sign-in`)
+- **SQL tables and columns**: snake_case (`workspace_id`)
+
+### Centralized configuration
+
+Brand, route and SEO data live in `src/config/site.ts` (`SITE`). Don't
+duplicate brand texts, URLs or metadata in components: read them from `SITE`.
+For each page's metadata use `buildMetadata()` from `src/libs/seo.ts`.
 
 ### Next.js
 
-Este proyecto usa una versión reciente de Next.js con cambios respecto a
-versiones anteriores. Antes de escribir código, consulta la guía relevante en
-`node_modules/next/dist/docs/` (ver [AGENTS.md](AGENTS.md)).
+This project uses a recent version of Next.js with changes from earlier
+versions. Before writing code, read the relevant guide in
+`node_modules/next/dist/docs/` (see [AGENTS.md](AGENTS.md)).
 
-### Base de datos
+### Database
 
-- Toda tabla con datos de usuario debe tener **RLS activada** con políticas
-  explícitas.
-- Los cambios de esquema van en migraciones versionadas, nunca editados a mano
-  en el panel de producción.
-- La clave `service_role` jamás se usa en código que llega al cliente.
+- Every table with user data must have **RLS enabled** with explicit
+  policies.
+- Schema changes go in versioned migrations, never edited by hand in the
+  production dashboard.
+- The `service_role` key is never used in code that reaches the client.
 
-## 📝 Estructura de commits
+## 📝 Commit structure
 
-### Formato
+### Format
 
 ```
 type(scope): description
@@ -130,18 +140,18 @@ type(scope): description
 [optional footer]
 ```
 
-### Tipos
+### Types
 
-- `feat`: nueva funcionalidad
-- `fix`: corrección de bug
-- `docs`: documentación
-- `style`: formato (sin cambios de lógica)
-- `refactor`: refactorización
-- `perf`: mejora de rendimiento
+- `feat`: new feature
+- `fix`: bug fix
+- `docs`: documentation
+- `style`: formatting (no logic changes)
+- `refactor`: refactoring
+- `perf`: performance improvement
 - `test`: tests
-- `chore`: mantenimiento, dependencias, configuración
+- `chore`: maintenance, dependencies, configuration
 
-### Ejemplos
+### Examples
 
 ```bash
 feat(dashboard): add workspace switcher to aside
@@ -150,78 +160,78 @@ docs(readme): update environment variables table
 chore(deps): bump next to 16.4.3
 ```
 
-## 🧪 Calidad
+## 🧪 Quality
 
-### Antes de hacer commit
+### Before committing
 
-- [ ] `pnpm check` sin errores
-- [ ] `pnpm eslint` sin errores
-- [ ] `pnpm prettier:check` sin cambios pendientes
-- [ ] `pnpm test` pasa
-- [ ] `pnpm build` termina correctamente
-- [ ] Los cambios son responsive
-- [ ] Funciona en modo claro y oscuro
-- [ ] Funciona en los espacios _Personal_ y _Empresa_ (si aplica)
+- [ ] `pnpm check` with no errors
+- [ ] `pnpm eslint` with no errors
+- [ ] `pnpm prettier:check` with no pending changes
+- [ ] `pnpm test` passes
+- [ ] `pnpm build` finishes successfully
+- [ ] Changes are responsive
+- [ ] Works in light and dark mode
+- [ ] Works in the _Personal_ and _Business_ workspaces (if applicable)
 
-### Checklist para Pull Requests
+### Pull Request checklist
 
-- [ ] Título descriptivo siguiendo Conventional Commits
-- [ ] Descripción de los cambios y su motivación
-- [ ] Capturas si hay cambios visuales
-- [ ] Issues relacionados mencionados
-- [ ] Migraciones y políticas RLS incluidas si se tocó la base de datos
-- [ ] `CHANGELOG.md` y documentación actualizados si aplica
+- [ ] Descriptive title following Conventional Commits
+- [ ] Description of the changes and their motivation
+- [ ] Screenshots if there are visual changes
+- [ ] Related issues mentioned
+- [ ] Migrations and RLS policies included if the database changed
+- [ ] `CHANGELOG.md` and documentation updated if applicable
 
-## 🌟 Áreas prioritarias
+## 🌟 Priority areas
 
-### Alta prioridad
+### High priority
 
-- 🐛 **Corrección de bugs**
-- 🔐 **Seguridad y privacidad de datos**
-- ♿ **Accesibilidad**
-- 📱 **Experiencia responsive**
+- 🐛 **Bug fixes**
+- 🔐 **Security and data privacy**
+- ♿ **Accessibility**
+- 📱 **Responsive experience**
 
-### Media prioridad
+### Medium priority
 
-- ✨ **Nuevas funcionalidades** de la [hoja de ruta](README.md#hoja-de-ruta)
-- 📊 **Gráficas y visualización de datos**
-- 🧮 **Mejoras al score y a las recomendaciones**
+- ✨ **New features** from the [roadmap](README.md#roadmap)
+- 📊 **Charts and data visualization**
+- 🧮 **Improvements to the score and recommendations**
 
-### Baja prioridad
+### Low priority
 
-- 📝 **Documentación**
+- 📝 **Documentation**
 - 🧹 **Refactoring**
-- 🎯 **Mejoras de DX**
+- 🎯 **DX improvements**
 
-## 💬 Comunicación
+## 💬 Communication
 
-- **GitHub Issues**: bugs y funcionalidades
-- **GitHub Discussions**: preguntas generales e ideas
-- **Pull Requests**: revisión de código
-- **Email**: [iangelmanuel02@gmail.com](mailto:iangelmanuel02@gmail.com) para
-  temas urgentes
+- **GitHub Issues**: bugs and features
+- **GitHub Discussions**: general questions and ideas
+- **Pull Requests**: code review
+- **Email**: [iangelmanuel02@gmail.com](mailto:iangelmanuel02@gmail.com) for
+  urgent matters
 
-### Código de conducta
+### Code of conduct
 
-- Sé respetuoso y constructivo
-- Acepta las críticas constructivas
-- Ayuda a otros contribuidores
-- Mantén un ambiente inclusivo y acogedor
+- Be respectful and constructive
+- Accept constructive criticism
+- Help other contributors
+- Keep the environment inclusive and welcoming
 
-## 📄 Licencia
+## 📄 License
 
-Al contribuir aceptas que tu código se publique bajo la [licencia MIT](LICENSE)
-del proyecto.
+By contributing you agree that your code is published under the project's
+[MIT license](LICENSE).
 
-## 🎁 Reconocimiento
+## 🎁 Recognition
 
-Los contribuidores serán reconocidos en:
+Contributors will be recognized in:
 
-- La lista de colaboradores de GitHub
-- El CHANGELOG
-- La sección de agradecimientos del README
+- GitHub's contributors list
+- The CHANGELOG
+- The README
 
-## 📚 Recursos
+## 📚 Resources
 
 - [Next.js](https://nextjs.org/docs)
 - [React](https://react.dev/)
@@ -231,6 +241,6 @@ Los contribuidores serán reconocidos en:
 
 ---
 
-¡Gracias por contribuir y hacer este proyecto mejor para todos! 🙌
+Thanks for contributing and making this project better for everyone! 🙌
 
-**¿Tienes preguntas?** Abre un Issue o escríbeme directamente.
+**Questions?** Open an issue or write to me directly.

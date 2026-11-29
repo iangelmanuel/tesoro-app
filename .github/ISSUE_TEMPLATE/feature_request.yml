@@ -1,34 +1,34 @@
-name: Solicitud de funcionalidad
-description: Propón una mejora o una funcionalidad nueva
+name: Feature request
+description: Propose an improvement or a new feature
 title: "feat: "
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Problema
-      description: Qué problema resuelve o qué necesidad cubre.
+      label: Problem
+      description: What problem it solves or what need it covers.
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: Solución propuesta
-      description: Cómo te imaginas que funcione.
+      label: Proposed solution
+      description: How you imagine it working.
     validations:
       required: true
   - type: dropdown
     id: workspace
     attributes:
-      label: Espacio
+      label: Workspace
       options:
         - Personal
-        - Empresa
-        - Ambos
-        - No aplica (landing, auth, etc.)
+        - Business (Empresa)
+        - Both
+        - Not applicable (landing, auth, etc.)
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternativas consideradas
+      label: Alternatives considered

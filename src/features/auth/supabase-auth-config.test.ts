@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 
 // Ajustes de Supabase Auth que sostienen la seguridad de la cuenta (SPEC 58).
 // config.toml es la referencia del stack local y del checklist del panel
-// (docs/seguridad.md): si uno cambia, este test lo avisa.
+// (docs/security.md): si uno cambia, este test lo avisa.
 
 const config = readFileSync(
   join(process.cwd(), "supabase/config.toml"),

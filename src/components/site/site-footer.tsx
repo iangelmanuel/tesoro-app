@@ -1,18 +1,35 @@
+import type { ComponentType, SVGProps } from "react"
 import Link from "next/link"
-import { GlobeIcon } from "lucide-react"
+import { CoffeeIcon, GlobeIcon } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
 import { SITE, legalHref } from "@/config/site"
 import { GitHubIcon, LinkedInIcon, XIcon } from "./social-icons"
 
-const PROJECT_LINKS = [
+type FooterLink = {
+  name: string
+  href: string
+  Icon?: ComponentType<SVGProps<SVGSVGElement>>
+}
+
+// Enlaces externos del pie: foco visible y 44 px de área táctil en móvil
+const EXTERNAL_LINK_CLASS =
+  "-mx-1 flex w-fit items-center gap-2 rounded-md px-1 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:min-h-11"
+
+const PROJECT_LINKS: FooterLink[] = [
   { name: "Repositorio", href: SITE.repository.url },
   { name: "Reportar un problema", href: SITE.repository.issues },
-  { name: "Seguridad", href: SITE.repository.security }
+  { name: "Seguridad", href: SITE.repository.security },
+  // Apoyo (SPEC 59): solo en el pie público, nunca en el dashboard
+  {
+    name: "Invítame un café",
+    href: SITE.support.buyMeACoffee,
+    Icon: CoffeeIcon
+  }
 ]
 
 // Redes con su icono (SPEC 40). El nombre va visible: es la etiqueta del
 // enlace, así que el icono es decorativo
-const SOCIAL_LINKS = [
+const SOCIAL_LINKS: FooterLink[] = [
   { name: "GitHub", href: SITE.social.github, Icon: GitHubIcon },
   { name: "LinkedIn", href: SITE.social.linkedin, Icon: LinkedInIcon },
   { name: "X", href: SITE.social.x, Icon: XIcon },
@@ -24,21 +41,27 @@ function FooterColumn({
   links
 }: {
   title: string
-  links: { name: string; href: string }[]
+  links: FooterLink[]
 }) {
   return (
     <div className="flex flex-col gap-3">
       <h2 className="text-sm font-medium">{title}</h2>
-      <ul className="flex flex-col gap-2">
-        {links.map((link) => (
-          <li key={link.href}>
+      <ul className="flex flex-col gap-2 max-md:gap-0">
+        {links.map(({ name, href, Icon }) => (
+          <li key={href}>
             <a
-              href={link.href}
+              href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+              className={EXTERNAL_LINK_CLASS}
             >
-              {link.name}
+              {Icon ? (
+                <Icon
+                  aria-hidden="true"
+                  className="size-4 shrink-0"
+                />
+              ) : null}
+              {name}
             </a>
           </li>
         ))}
@@ -46,7 +69,6 @@ function FooterColumn({
     </div>
   )
 }
-
 export function SiteFooter() {
   return (
     <footer className="border-t bg-highlight/40">
@@ -83,27 +105,10 @@ export function SiteFooter() {
           title="Proyecto"
           links={PROJECT_LINKS}
         />
-        <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Redes</h2>
-          <ul className="flex flex-col gap-2 max-md:gap-0">
-            {SOCIAL_LINKS.map(({ name, href, Icon }) => (
-              <li key={href}>
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="-mx-1 flex w-fit items-center gap-2 rounded-md px-1 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:min-h-11"
-                >
-                  <Icon
-                    aria-hidden="true"
-                    className="size-4 shrink-0"
-                  />
-                  {name}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <FooterColumn
+          title="Redes"
+          links={SOCIAL_LINKS}
+        />
       </div>
 
       <div className="border-t">

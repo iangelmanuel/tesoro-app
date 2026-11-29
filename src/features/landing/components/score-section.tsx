@@ -2,9 +2,10 @@ import { ScrollWipe } from "./reveal"
 import { LandingScoreVisual } from "./score-visual"
 import { SectionHeading } from "./section-heading"
 
-// Constantes de presentación copiadas de docs/producto.md ("Factores y
-// pesos"). La fuente de verdad del cálculo es src/features/score/constants.ts:
-// si cambian los pesos allá, cambian aquí. Suman 100.
+// Presentation constants copied from docs/product.md ("Factors and
+// weights"). The calculation's source of truth is
+// src/features/score/constants.ts: if the weights change there, they change
+// here. They add up to 100.
 const FACTORS = [
   { label: "Tasa de ahorro", weight: 25 },
   { label: "Deuda / entradas", weight: 20 },

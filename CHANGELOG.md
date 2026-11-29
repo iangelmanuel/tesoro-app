@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-11-29
+
+First stable release. Tesoro covers the _Personal_ and _Business_ workspaces end to end: movements, accounts and transfers, budgets, goals, debts and cards, recurring incomes and expenses, charts, reports, financial score and recommendations, Excel/CSV import, Excel/CSV/PDF export and an MCP server for AI agents. This release publishes it (SPEC 59): a green CI, a new README and support links.
+
+### Added
+
+- **`docs/installation.md`**: environment variables, Supabase setup (remote project, Auth settings, `cron.job` check, email, local stack), OAuth providers and a branch-protection suggestion, moved from the README.
+- **Buy Me a Coffee**: `SITE.support.buyMeACoffee` (kept out of `SITE.social`, so it never reaches the JSON-LD `sameAs`), `.github/FUNDING.yml` for the repository **Sponsor** button and an "Invítame un café" link in the public footer.
+- **Recognition** section in the README with the XERJ Corpus Hub contributor badge.
+- `workflow_dispatch` on the CI workflow, so it can be run by hand from the Actions tab.
+
+### Changed
+
+- **README rewrite**: centered header with the demo video (poster linked to the live demo as a fallback), CI and version badges, links to the app and docs, a documentation table, an updated structure tree and roadmap, and support and recognition sections.
+- **CI actions bumped to Node 24 runtimes**, still pinned by commit SHA: `actions/checkout` v7.0.1, `pnpm/action-setup` v6.1.1 and `actions/setup-node` v7.1.0.
+- Public footer links (project and social) share one style with a visible focus ring and a 44 px touch target on mobile.
+- **The repository is now in English.** README, CONTRIBUTING, SECURITY, `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md`, all of `docs/` and the GitHub issue and PR templates are translated; the app's interface stays in Spanish (`es-CO`) until i18n. `CLAUDE.md` and `CONTRIBUTING.md` carry the new language rule: docs, new specs, commits, PRs and code comments in English, UI text in Spanish.
+- `docs/` files renamed to English: `architecture.md`, `installation.md`, `media-credits.md`, `performance.md`, `product.md` and `security.md` (`mcp.md` and `ui.md` keep their names). Links and anchors across the repo were updated.
+
+### Fixed
+
+- **CI never finished green on `master`**: the `audit` job failed in the `setup-node` post-step (`Path Validation Error`) because the automatic pnpm cache had no store to save without `pnpm install`, which skipped `build`. `audit` now sets `package-manager-cache: false`.
+
 ## [0.5.0] — 2026-11-28
 
 Security audit in three rounds with Cloudflare's `security-audit` skill, plus hardening (SPEC 58). Each fix ships with a Vitest or pgTAP regression test. Audit details stay outside the repository; this entry describes the corrections only.
@@ -742,7 +765,7 @@ Actualización a Node.js 26 (LTS), dependencias exactas y ajustes de tooling.
 
 ## Version Support
 
-- **Current version**: 0.5.0
+- **Current version**: 1.0.0
 - **Node.js**: >= 26.13.0
 - **pnpm**: 12.18.0
 - **Next.js**: 16.4.5

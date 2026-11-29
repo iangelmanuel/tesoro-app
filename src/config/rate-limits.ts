@@ -1,7 +1,7 @@
 // Límites de uso por usuario (SPEC 58). Un solo lugar para ajustarlos; los
 // cuenta public.consume_rate_limit en Postgres, en ventanas fijas. Un ámbito
 // nuevo también va en la lista de consume_rate_limit (migración) y en
-// docs/seguridad.md.
+// docs/security.md.
 
 export const RATE_LIMITS = {
   /** /api/mcp, por petición */

@@ -1,7 +1,7 @@
 /**
  * Textos de ayuda en contexto (ícono (i) de HelpHint). Una o dos frases en
  * tuteo, sin jerga: qué es y cuándo está bien. Se reusan en todas las
- * pantallas; si cambia una definición en docs/producto.md, se cambia aquí
+ * pantallas; si cambia una definición en docs/product.md, se cambia aquí
  */
 export const HELP = {
   score:

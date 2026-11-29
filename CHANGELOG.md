@@ -13,7 +13,7 @@ First stable release. Tesoro covers the _Personal_ and _Business_ workspaces end
 
 ### Added
 
-- **`docs/instalacion.md`**: environment variables, Supabase setup (remote project, Auth settings, `cron.job` check, email, local stack), OAuth providers and a branch-protection suggestion, moved from the README.
+- **`docs/installation.md`**: environment variables, Supabase setup (remote project, Auth settings, `cron.job` check, email, local stack), OAuth providers and a branch-protection suggestion, moved from the README.
 - **Buy Me a Coffee**: `SITE.support.buyMeACoffee` (kept out of `SITE.social`, so it never reaches the JSON-LD `sameAs`), `.github/FUNDING.yml` for the repository **Sponsor** button and an "Invítame un café" link in the public footer.
 - **Recognition** section in the README with the XERJ Corpus Hub contributor badge.
 - `workflow_dispatch` on the CI workflow, so it can be run by hand from the Actions tab.

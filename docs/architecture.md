@@ -6,7 +6,7 @@ y los tests. Nace de [SPEC 54](../specs/54-code-organization-foundation-guide-li
 Sirve para quien llega nuevo y para quien ya conoce el proyecto y quiere
 saber dónde poner algo.
 
-El producto está en [`producto.md`](producto.md), la interfaz en
+El producto está en [`product.md`](product.md), la interfaz en
 [`ui.md`](ui.md) y el servidor MCP en [`mcp.md`](mcp.md). Los comandos y las
 convenciones generales, en [`CLAUDE.md`](../CLAUDE.md).
 
@@ -182,7 +182,7 @@ composición va a un módulo de la feature, con su test.
   de cada deuda, aportes de cada meta) se piden en una sola consulta con
   `.in()`, no una por fila; y los límites van en la consulta (`.limit()`,
   `.range()`), no cortando en JS. Los datos de usuario no se cachean entre
-  requests. Método y cifras en [`rendimiento.md`](rendimiento.md).
+  requests. Método y cifras en [`performance.md`](performance.md).
 - **React Compiler (SPEC 56b):** `reactCompiler: true` en `next.config.ts`
   memoiza los componentes y hooks cliente. No se agregan `memo()`,
   `useMemo` ni `useCallback` nuevos para rendimiento; los que ya existen
@@ -375,10 +375,10 @@ de cliente.
     `src/config/rate-limits.ts` y en la lista de `consume_rate_limit`
     (migración), y `consumeRateLimit(supabase, "<ámbito>")` antes del
     trabajo. El Route Handler responde `tooManyRequests`, la action devuelve
-    el mensaje por `error` (ver [`seguridad.md`](seguridad.md#rate-limiting)).
+    el mensaje por `error` (ver [`security.md`](security.md#rate-limiting)).
 12. Si carga algo de un origen externo (script, imagen, fuente, API), agrega
     el origen a la CSP en `src/libs/security-headers.ts` y a su test.
-13. Actualiza `docs/producto.md`, `docs/ui.md` si aplica y el `CHANGELOG.md`.
+13. Actualiza `docs/product.md`, `docs/ui.md` si aplica y el `CHANGELOG.md`.
 
 ## Lista de chequeo de PR
 

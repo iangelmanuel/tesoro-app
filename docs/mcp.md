@@ -2,7 +2,7 @@
 
 Guía técnica del servidor MCP de Tesoro ([SPEC 34](../specs/34-mcp-server-for-ai-agents.md)):
 cómo está armado, cómo probarlo y cómo agregar una tool. El comportamiento de
-producto está en [`producto.md`](producto.md#agentes-de-ia-mcp) y la guía para
+producto está en [`product.md`](product.md#agentes-de-ia-mcp) y la guía para
 el usuario, en la página pública `/mcp`.
 
 ## Arquitectura

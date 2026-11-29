@@ -11,7 +11,7 @@ cliente y dashboard) y
 [SPEC 57](../specs/57-performance-dashboard-render-and-hydration.md)
 (render e hidratación del dashboard).
 
-La arquitectura está en [`arquitectura.md`](arquitectura.md). Los comandos,
+La arquitectura está en [`architecture.md`](architecture.md). Los comandos,
 en [`CLAUDE.md`](../CLAUDE.md).
 
 ## Método

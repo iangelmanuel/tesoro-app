@@ -108,7 +108,7 @@ strict-origin-when-cross-origin`, `Permissions-Policy` sin cámara,
   una con verificación independiente de los hallazgos. Cada arreglo lleva un
   test de regresión (pgTAP o Vitest).
 - El resumen, sin pasos de explotación, está en
-  [`docs/seguridad.md`](docs/seguridad.md). El detalle de los hallazgos no se
+  [`docs/security.md`](docs/security.md). El detalle de los hallazgos no se
   publica en el repositorio.
 
 ### 🛡️ Desarrollo

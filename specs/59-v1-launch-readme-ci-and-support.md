@@ -102,6 +102,36 @@ El dueño la ejecuta tras el merge (el agente no hace commits ni push). El spec 
 
 - Revisar que la descripción, los topics y la homepage del repo sigan vigentes (hoy lo están: homepage `https://tesoro-app-eosin.vercel.app`).
 
+### 8. Documentación del repo en inglés
+
+Ampliación pedida por el dueño durante la implementación. Tesoro pasa a ser un repo en inglés: la documentación, las guías para agentes y los datos del proyecto van en inglés. Lo que ve el usuario en la app (UI, páginas legales, textos de `SITE`, `help.ts`, etc.) sigue en español (`es-CO`) hasta que llegue i18n en un spec propio.
+
+- **Se traducen a inglés**, sin cambiar el contenido técnico (rutas, comandos, nombres de código, tablas y cifras se conservan):
+  - `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `ROADMAP.md`.
+  - `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md` (`AGENTS.md` ya está en inglés).
+  - Todo `docs/`.
+  - Plantillas de `.github/`: `PULL_REQUEST_TEMPLATE.md` e `ISSUE_TEMPLATE/*`.
+  - Los comentarios de `.github/workflows/ci.yml`.
+- **Se renombran los archivos de `docs/`** a inglés, con `git mv` para conservar el historial:
+
+  | Antes                       | Después                 |
+  | --------------------------- | ----------------------- |
+  | `docs/arquitectura.md`      | `docs/architecture.md`  |
+  | `docs/creditos-media.md`    | `docs/media-credits.md` |
+  | `docs/instalacion.md`       | `docs/installation.md`  |
+  | `docs/producto.md`          | `docs/product.md`       |
+  | `docs/rendimiento.md`       | `docs/performance.md`   |
+  | `docs/seguridad.md`         | `docs/security.md`      |
+  | `docs/mcp.md`, `docs/ui.md` | sin cambio              |
+
+- **Enlaces:** toda referencia a un archivo o ancla renombrados se actualiza en el repo vivo: documentos, `CLAUDE.md`, `eslint.config.mjs`, comentarios y tests en `src/`. Las anclas (`docs/ui.md#carga-diferida-spec-56b`, etc.) cambian con los títulos traducidos y se actualizan igual. **No** se tocan las migraciones ya aplicadas (`supabase/migrations/`), los specs viejos ni las entradas viejas del `CHANGELOG.md`: son historial, y sus enlaces pueden quedar apuntando al nombre anterior.
+- **Regla de idioma nueva en `CLAUDE.md` (Convenciones → Idioma):**
+  - Inglés: documentación del repo, `CLAUDE.md`, specs nuevos (de SPEC 61 en adelante), `CHANGELOG.md`, commits, PR, issues y comentarios de código.
+  - Español (`es-CO`, moneda COP): la UI y todo texto que ve el usuario, hasta i18n.
+  - Los comentarios de código en español se traducen cuando se toca el archivo; este spec no barre el código.
+  - Los specs 01–60 quedan en español como historial.
+- El README 1.0.0 de §2 se traduce entero, con la misma estructura y orden. `## Recognition` ya estaba en inglés; la línea que lo explica pasa a inglés. Los textos visibles del pie ("Invítame un café") siguen en español porque son UI.
+
 **Fuera de alcance (para specs futuros):**
 
 - e2e en CI (Playwright), monitoreo de errores y analítica (resto del SPEC 18 de `ROADMAP.md`).
@@ -110,6 +140,8 @@ El dueño la ejecuta tras el merge (el agente no hace commits ni push). El spec 
 - Recodificar o regrabar videos; un GIF del demo.
 - Enlace de apoyo dentro del dashboard o en el JSON-LD.
 - Reglas de protección de rama (checks obligatorios): se configuran en GitHub, se anotan como sugerencia en `docs/instalacion.md` o en `CONTRIBUTING.md`, no se automatizan.
+- i18n de la app (UI en varios idiomas).
+- Traducir los specs 01–60 o barrer los comentarios de código en español.
 
 ## Modelo de datos
 
@@ -144,24 +176,41 @@ buy_me_a_coffee: iangelmanuel
 7. **Paso manual del dueño:** subir `demo.mp4` a GitHub y pegar la URL `user-attachments` en el README (§3), en el mismo PR antes del merge.
 8. **Tras el merge (dueño):** confirmar el CI verde en `master`, cerrar #91–#93, pedir `@dependabot rebase` en los PR de npm, crear el tag y la Release (§7).
 
+**Ampliación §8 (documentación en inglés), antes del merge:**
+
+9. **Renombrar `docs/`** con `git mv` según la tabla de §8 y actualizar todas las referencias del repo vivo (documentos, `CLAUDE.md`, `eslint.config.mjs`, `src/`). Sin traducir todavía: así el diff del renombre queda aparte.
+10. **Traducir la cara pública:** `README.md`, `CONTRIBUTING.md`, `SECURITY.md` y las plantillas de `.github/` (más los comentarios de `ci.yml`).
+11. **Traducir las guías para agentes y de diseño:** `CLAUDE.md` (con la regla de idioma nueva), `PRODUCT.md` y `DESIGN.md`.
+12. **Traducir `docs/`:** `installation`, `architecture`, `security`, `mcp`, `media-credits`, `ui`, `performance` y `product` (el más largo, al final). Al cambiar los títulos, actualizar las anclas que se usan desde otros archivos. Luego `ROADMAP.md`.
+13. **Verificar de nuevo:** los comandos del paso 6, y además que no quede ningún enlace a un archivo de `docs/` renombrado ni un ancla rota en el repo vivo.
+
 ## Criterios de aceptación
 
-- [ ] El run de CI del PR y el de `master` tras el merge terminan en verde con los seis jobs: `quality (check)`, `quality (eslint)`, `quality (prettier:check)`, `quality (test)`, `audit` y `build` (ninguno saltado).
-- [ ] El log de `audit` no tiene `Path Validation Error` y ningún job muestra el aviso de Node 20 deprecado.
-- [ ] Las tres actions van fijadas por SHA de 40 caracteres con su tag en el comentario: `actions/checkout` v7.0.1, `pnpm/action-setup` v6.1.1 y `actions/setup-node` v7.1.0.
-- [ ] El workflow se puede correr a mano desde Actions (`workflow_dispatch`).
-- [ ] El README en GitHub abre con el video demo reproducible inline y, debajo, el póster enlazado a `/#demo`.
-- [ ] El README tiene, en este orden, las secciones de §2, el badge de CI en verde y el badge de versión en `1.0.0`.
-- [ ] La sección `## Recognition` contiene exactamente el badge de XERJ Corpus Hub dado, y la imagen carga.
-- [ ] El botón de Buy Me a Coffee del README carga y abre `https://buymeacoffee.com/iangelmanuel`.
-- [ ] El README no dice `main` ni `0.5.0`, y todo enlace relativo apunta a un archivo que existe.
-- [ ] `docs/instalacion.md` existe y contiene todo lo de Supabase, OAuth y variables que salió del README.
-- [ ] El repo muestra el botón **Sponsor** con Buy Me a Coffee (`.github/FUNDING.yml`).
-- [ ] El pie de la landing, de los legales y de `/mcp` muestra "Invítame un café", que abre `SITE.support.buyMeACoffee` en otra pestaña, con foco visible y 44 px de área táctil, sin violaciones de CSP en la consola.
-- [ ] El `sameAs` del JSON-LD no incluye Buy Me a Coffee.
-- [ ] `package.json` y `SITE.info.version` dicen `1.0.0`; `CHANGELOG.md` tiene `[1.0.0]`; `SECURITY.md` soporta `1.0.x`; `CLAUDE.md` dice v1.0.0.
-- [ ] `pnpm check`, `pnpm eslint`, `pnpm prettier:check`, `pnpm test` y `pnpm build` pasan en local.
-- [ ] La descripción del PR trae las notas de la Release en inglés y los comandos del tag y de `gh release create`.
+- [ ] El run de CI del PR y el de `master` tras el merge terminan en verde con los seis jobs: `quality (check)`, `quality (eslint)`, `quality (prettier:check)`, `quality (test)`, `audit` y `build` (ninguno saltado). _(Pendiente: se confirma en el run del PR y en `master` tras el merge.)_
+- [ ] El log de `audit` no tiene `Path Validation Error` y ningún job muestra el aviso de Node 20 deprecado. _(Pendiente: se confirma en el log del run del PR. Las tres actions corren en `node24` según su `action.yml`.)_
+- [x] Las tres actions van fijadas por SHA de 40 caracteres con su tag en el comentario: `actions/checkout` v7.0.1, `pnpm/action-setup` v6.1.1 y `actions/setup-node` v7.1.0. _(SHA tomados de los PR #91–#93 y comprobados contra los tags; el de `pnpm/action-setup` es el commit del tag anotado.)_
+- [x] El workflow se puede correr a mano desde Actions (`workflow_dispatch`).
+- [ ] El README en GitHub abre con el video demo reproducible inline y, debajo, el póster enlazado a `/#demo`. _(Pendiente: paso manual del dueño, pegar la URL `user-attachments` en el comentario de la cabecera. El póster enlazado a `/#demo` ya está.)_
+- [ ] El README tiene, en este orden, las secciones de §2, el badge de CI en verde y el badge de versión en `1.0.0`. _(Secciones y badge de versión listos; el badge de CI sale en verde cuando corra el workflow.)_
+- [x] La sección `## Recognition` contiene exactamente el badge de XERJ Corpus Hub dado, y la imagen carga.
+- [x] El botón de Buy Me a Coffee del README carga y abre `https://buymeacoffee.com/iangelmanuel`.
+- [x] El README no dice `main` ni `0.5.0`, y todo enlace relativo apunta a un archivo que existe.
+- [x] `docs/instalacion.md` existe y contiene todo lo de Supabase, OAuth y variables que salió del README.
+- [ ] El repo muestra el botón **Sponsor** con Buy Me a Coffee (`.github/FUNDING.yml`). _(Pendiente: GitHub lee `FUNDING.yml` de la rama por defecto; aparece tras el merge.)_
+- [x] El pie de la landing, de los legales y de `/mcp` muestra "Invítame un café", que abre `SITE.support.buyMeACoffee` en otra pestaña, con foco visible y 44 px de área táctil, sin violaciones de CSP en la consola. _(Revisado con `pnpm start` y Playwright en escritorio y móvil, tema claro.)_
+- [x] El `sameAs` del JSON-LD no incluye Buy Me a Coffee.
+- [x] `package.json` y `SITE.info.version` dicen `1.0.0`; `CHANGELOG.md` tiene `[1.0.0]`; `SECURITY.md` soporta `1.0.x`; `CLAUDE.md` dice v1.0.0.
+- [x] `pnpm check`, `pnpm eslint`, `pnpm prettier:check`, `pnpm test` y `pnpm build` pasan en local. _(719 tests; los avisos de eslint son de `scripts/demo/`, git-ignorado.)_
+- [x] La descripción del PR trae las notas de la Release en inglés y los comandos del tag y de `gh release create`.
+
+**Ampliación §8:**
+
+- [ ] `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `ROADMAP.md`, `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md`, todo `docs/` y las plantillas de `.github/` están en inglés, sin perder contenido técnico.
+- [ ] Los archivos de `docs/` tienen los nombres en inglés de la tabla de §8, renombrados con `git mv`.
+- [ ] En el repo vivo (fuera de `specs/` 01–60, `supabase/migrations/` y las entradas viejas del `CHANGELOG.md`) no queda ningún enlace a un nombre viejo de `docs/` ni a un ancla que ya no existe.
+- [ ] `CLAUDE.md` trae la regla de idioma de §8: repo en inglés, UI en español hasta i18n.
+- [ ] La UI no cambia: los textos visibles siguen en español.
+- [ ] `pnpm check`, `pnpm eslint`, `pnpm prettier:check`, `pnpm test` y `pnpm build` pasan tras la traducción.
 
 ## Decisiones
 
@@ -176,6 +225,11 @@ buy_me_a_coffee: iangelmanuel
 - **Sí:** el título `## Recognition` en inglés tal como lo dio el dueño, aunque el resto del README vaya en español.
 - **No:** e2e, monitoreo y analítica en este spec. Necesitan Supabase en CI y decisiones de herramienta; van en su propio spec.
 - **Sí:** el tag y la Release los ejecuta el dueño; el spec deja las notas y los comandos.
+- **Sí:** documentación del repo en inglés dentro de este spec (§8), para que 1.0.0 salga ya como un repo en inglés. Decidido por el dueño durante la implementación.
+- **No:** traducir los specs 01–60. Son historial; desde SPEC 61 se escriben en inglés.
+- **Sí:** renombrar los archivos de `docs/` a inglés, con `git mv` y actualizando enlaces.
+- **No:** barrer los comentarios de código en este spec. La regla es hacia adelante: se traducen al tocar cada archivo.
+- **No:** editar migraciones ya aplicadas para corregir rutas de `docs/` en sus comentarios. Son historial versionado.
 
 ## Riesgos
 
@@ -187,6 +241,9 @@ buy_me_a_coffee: iangelmanuel
 | Un badge externo (XERJ, Buy Me a Coffee, shields) deja de cargar                   | Cada imagen lleva `alt` y enlace; el texto de la sección se entiende sin ella.                                 |
 | Mover el setup a `docs/instalacion.md` deja enlaces viejos (`README.md#supabase`)  | Buscar `#supabase`, `#proveedores-oauth` y `#empezar` en el repo (`CONTRIBUTING.md`, `docs/`) y actualizarlos. |
 | Los PR de npm siguen en rojo tras el arreglo porque su rama trae el workflow viejo | `@dependabot rebase` en cada uno para que tomen el `ci.yml` nuevo.                                             |
+| Renombrar `docs/` o traducir títulos rompe enlaces y anclas                        | Renombre en un paso propio (9) con búsqueda de referencias; al final, búsqueda de nombres viejos y de anclas.  |
+| La traducción pierde o cambia un dato técnico (ruta, comando, cifra, regla)        | Traducir sin resumir; conservar bloques de código, tablas y nombres; revisar el diff por archivo.              |
+| Un texto de UI se traduce por error                                                | Solo se tocan archivos de documentación y comentarios; `pnpm test` y el build confirman que la UI no cambió.   |
 
 ## Lo que **no** entra en este spec
 

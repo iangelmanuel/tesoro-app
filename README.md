@@ -18,8 +18,8 @@
 [![Licencia MIT](https://img.shields.io/badge/c%C3%B3digo-MIT-000000)](LICENSE)
 
 [**Ver la app**](https://tesoro-app-eosin.vercel.app) &nbsp;•&nbsp;
-[**Documentación**](docs/arquitectura.md) &nbsp;•&nbsp;
-[**Instalación**](docs/instalacion.md) &nbsp;•&nbsp;
+[**Documentación**](docs/architecture.md) &nbsp;•&nbsp;
+[**Instalación**](docs/installation.md) &nbsp;•&nbsp;
 [**Changelog**](CHANGELOG.md) &nbsp;•&nbsp;
 [**Contribuir**](CONTRIBUTING.md)
 
@@ -96,7 +96,7 @@ La app queda disponible en `http://localhost:3000`.
 | `pnpm test:watch`     | Vitest en modo watch                    |
 
 Las migraciones, la configuración de Auth en Supabase y los proveedores
-OAuth (Google y GitHub) están en [docs/instalacion.md](docs/instalacion.md).
+OAuth (Google y GitHub) están en [docs/installation.md](docs/installation.md).
 
 CI (`.github/workflows/ci.yml`) corre `check`, `eslint`, `prettier:check` y
 `test` en paralelo, el job `audit` (dependencias de producción) y luego el
@@ -138,21 +138,21 @@ specs/                    Specs de implementación
 
 ## Documentación
 
-| Documento                                          | Contenido                                       |
-| -------------------------------------------------- | ----------------------------------------------- |
-| [`docs/instalacion.md`](docs/instalacion.md)       | Variables, Supabase y proveedores OAuth         |
-| [`docs/arquitectura.md`](docs/arquitectura.md)     | Capas, anatomía de una feature, nombres y tests |
-| [`docs/producto.md`](docs/producto.md)             | Especificación de producto y del score          |
-| [`docs/ui.md`](docs/ui.md)                         | Tokens, componentes y guía de la interfaz       |
-| [`docs/mcp.md`](docs/mcp.md)                       | Servidor MCP para agentes de IA                 |
-| [`docs/seguridad.md`](docs/seguridad.md)           | Modelo de amenazas y checklist de Supabase      |
-| [`docs/rendimiento.md`](docs/rendimiento.md)       | Línea base y mediciones de rendimiento          |
-| [`docs/creditos-media.md`](docs/creditos-media.md) | Créditos de videos y tomas de stock             |
-| [`DESIGN.md`](DESIGN.md)                           | Sistema visual                                  |
-| [`PRODUCT.md`](PRODUCT.md)                         | Usuarios, propósito, voz y principios de diseño |
-| [`CHANGELOG.md`](CHANGELOG.md)                     | Historial de versiones                          |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md)               | Cómo contribuir                                 |
-| [`SECURITY.md`](SECURITY.md)                       | Versiones soportadas y cómo reportar una falla  |
+| Documento                                        | Contenido                                       |
+| ------------------------------------------------ | ----------------------------------------------- |
+| [`docs/installation.md`](docs/installation.md)   | Variables, Supabase y proveedores OAuth         |
+| [`docs/architecture.md`](docs/architecture.md)   | Capas, anatomía de una feature, nombres y tests |
+| [`docs/product.md`](docs/product.md)             | Especificación de producto y del score          |
+| [`docs/ui.md`](docs/ui.md)                       | Tokens, componentes y guía de la interfaz       |
+| [`docs/mcp.md`](docs/mcp.md)                     | Servidor MCP para agentes de IA                 |
+| [`docs/security.md`](docs/security.md)           | Modelo de amenazas y checklist de Supabase      |
+| [`docs/performance.md`](docs/performance.md)     | Línea base y mediciones de rendimiento          |
+| [`docs/media-credits.md`](docs/media-credits.md) | Créditos de videos y tomas de stock             |
+| [`DESIGN.md`](DESIGN.md)                         | Sistema visual                                  |
+| [`PRODUCT.md`](PRODUCT.md)                       | Usuarios, propósito, voz y principios de diseño |
+| [`CHANGELOG.md`](CHANGELOG.md)                   | Historial de versiones                          |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md)             | Cómo contribuir                                 |
+| [`SECURITY.md`](SECURITY.md)                     | Versiones soportadas y cómo reportar una falla  |
 
 ## Hoja de ruta
 
@@ -173,7 +173,7 @@ specs/                    Specs de implementación
 - [ ] Correos: recuperar contraseña, confirmar y cambiar email
 - [ ] Filtros unificados y revisión visual en móvil
 
-El detalle de cada módulo está en [docs/producto.md](docs/producto.md).
+El detalle de cada módulo está en [docs/product.md](docs/product.md).
 
 ## Recognition
 

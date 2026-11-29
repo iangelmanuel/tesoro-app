@@ -360,7 +360,7 @@ arrastre de Movimientos. Se descarga al abrir o al pasar por su disparador.
   (`transactions-table-dnd.tsx`) y enganchan el `<tr>` y el asa de cada
   fila por ref: al llegar, ninguna fila se remonta ni pierde el foco.
 - Para saber si algo salió del chunk inicial: `pnpm next analyze` (método
-  en [`rendimiento.md`](rendimiento.md)).
+  en [`performance.md`](performance.md)).
 
 ### Montar solo lo que se ve (SPEC 57)
 

@@ -2,8 +2,8 @@
 
 Cómo se protege Tesoro y qué falta por aplicar en el panel de Supabase. Nace
 de [SPEC 58](../specs/58-security-audit-and-hardening.md). La arquitectura
-está en [`arquitectura.md`](arquitectura.md); el rendimiento, en
-[`rendimiento.md`](rendimiento.md).
+está en [`architecture.md`](architecture.md); el rendimiento, en
+[`performance.md`](performance.md).
 
 > Este documento solo trae conteos, categorías y arreglos. El detalle de cada
 > hallazgo y sus pasos de reproducción viven fuera del repo

@@ -2,7 +2,7 @@ import { ScrollWipe } from "./reveal"
 import { LandingScoreVisual } from "./score-visual"
 import { SectionHeading } from "./section-heading"
 
-// Constantes de presentación copiadas de docs/producto.md ("Factores y
+// Constantes de presentación copiadas de docs/product.md ("Factores y
 // pesos"). La fuente de verdad del cálculo es src/features/score/constants.ts:
 // si cambian los pesos allá, cambian aquí. Suman 100.
 const FACTORS = [

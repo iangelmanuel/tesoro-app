@@ -8,7 +8,7 @@
 // El resto de directivas (object-src, base-uri, frame-ancestors) va estricto.
 //
 // Al agregar un origen externo (un script, una imagen, una API), se agrega
-// aquí y en su test (docs/arquitectura.md).
+// aquí y en su test (docs/architecture.md).
 
 /** Avatares que Google y GitHub dejan en el perfil al registrarse */
 const OAUTH_AVATAR_ORIGINS = [

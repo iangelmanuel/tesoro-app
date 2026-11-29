@@ -61,7 +61,7 @@ SPEC 24:
    caras. El video vende la idea, no muestra la app (para eso está la
    demo). El póster es el primer pintado; con reduced motion, ahorro de
    datos o sin JS solo se ve el póster. Créditos en
-   [creditos-media.md](creditos-media.md).
+   [media-credits.md](media-credits.md).
 2. **Demo** (`#demo`): el video principal (`SITE.landing.demo`) en
    `demo-player.tsx`. Póster hasta que el usuario pulsa play, sin autoplay y
    con `preload="none"`. JSON-LD `VideoObject` con `buildVideoSchema()`.

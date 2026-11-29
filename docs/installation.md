@@ -3,7 +3,7 @@
 Cómo dejar Tesoro corriendo con tu propio proyecto de Supabase: variables de
 entorno, base de datos, autenticación y proveedores OAuth. El arranque rápido
 (`git clone` → `pnpm dev`) está en el [README](../README.md#empezar); la
-organización del código, en [`arquitectura.md`](arquitectura.md).
+organización del código, en [`architecture.md`](architecture.md).
 
 ## Variables de entorno
 
@@ -71,7 +71,7 @@ el redirect a `/auth/callback` y la longitud mínima de 8. Usa la `API_URL` y
 la clave publicable que imprime `supabase start` en tu `.env.local`.
 
 El checklist del panel de Supabase para producción está en
-[`seguridad.md`](seguridad.md#checklist-del-panel).
+[`security.md`](security.md#checklist-del-panel).
 
 ## Proveedores OAuth (opcional)
 

@@ -65,7 +65,7 @@ pnpm dev
 > producción, y datos de prueba en lugar de tus finanzas reales.
 
 Las migraciones, la configuración de Auth y los proveedores OAuth están en
-[docs/instalacion.md](docs/instalacion.md).
+[docs/installation.md](docs/installation.md).
 
 ## 🎨 Estándares de código
 
@@ -88,7 +88,7 @@ pnpm test             # tests
 
 ### Arquitectura
 
-Antes de agregar código, lee [docs/arquitectura.md](docs/arquitectura.md):
+Antes de agregar código, lee [docs/architecture.md](docs/architecture.md):
 dónde va cada archivo, la dirección de las dependencias, la anatomía de una
 feature, los nombres, los tests y la lista de chequeo de PR.
 

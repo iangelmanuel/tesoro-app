@@ -13,7 +13,7 @@ cero ni conecta bancos: se alimenta de los registros que el usuario introduce
 recomendaciones y un score de salud financiera.
 
 Estado: **v1.0.0**. La app está construida (ver `README.md#hoja-de-ruta`,
-`docs/producto.md` y `specs/`):
+`docs/product.md` y `specs/`):
 
 1. Landing (`/`), legales (`/legal/*`) y guía del MCP (`/mcp`)
 2. Auth con Supabase (`/sign-in`, `/sign-up`, Google y GitHub) y Cuenta
@@ -28,7 +28,7 @@ Estado: **v1.0.0**. La app está construida (ver `README.md#hoja-de-ruta`,
 4. Movimientos, gráficas, score y recomendaciones en ambos espacios, más
    importar, exportar y el servidor MCP para agentes de IA
 
-`docs/producto.md` es la especificación de producto. Actualízalo cuando se
+`docs/product.md` es la especificación de producto. Actualízalo cuando se
 definan detalles, por ejemplo los factores y pesos del score.
 
 ## Comandos
@@ -94,7 +94,7 @@ póster WebP del segundo 12,9.
 
 El video del hero (SPEC 40) tampoco graba la app: es un proyecto aparte en
 `video/hero/` con tomas de stock (Pexels, créditos en
-`docs/creditos-media.md`) en color natural, con un `adjust` suave de
+`docs/media-credits.md`) en color natural, con un `adjust` suave de
 `hyperframes media-treatment` (sin lavado, LUT ni viñeta).
 
 ```bash
@@ -123,7 +123,7 @@ sincronizado con `package.json`.
 
 La guía completa (capas, anatomía de una feature, flujo de un dato, nombres,
 tests y lista de chequeo de PR) está en
-[`docs/arquitectura.md`](docs/arquitectura.md). ESLint hace cumplir las
+[`docs/architecture.md`](docs/architecture.md). ESLint hace cumplir las
 fronteras de capas y de paquetes (`no-restricted-imports` en
 `eslint.config.mjs`), los nombres de archivo en kebab-case y avisa desde 400
 líneas por archivo. Queries y servicios llevan `import "server-only"`.
@@ -202,7 +202,7 @@ líneas por archivo. Queries y servicios llevan `import "server-only"`.
   su propio `client_id`, no edita las filas del log y de una operación solo
   cambia el estado a revertida o fallida (SPEC 58). `/api/mcp` y `/.well-known/*` no pasan
   por `updateSession` (matcher de `proxy.ts`).
-- **Seguridad** (SPEC 58, guía en `docs/seguridad.md`: modelo de amenazas,
+- **Seguridad** (SPEC 58, guía en `docs/security.md`: modelo de amenazas,
   checklist del panel de Supabase y resumen de las auditorías, sin detalle
   de hallazgos):
   - Cabeceras en `src/libs/security-headers.ts` (aplicadas por

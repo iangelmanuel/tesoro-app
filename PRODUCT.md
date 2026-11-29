@@ -56,12 +56,12 @@ vistazo y sabe qué hacer después, sin aprender contabilidad.
   Base UI en `src/components/ui/` (SPEC 51 a SPEC 53), Tailwind 4,
   Recharts, Supabase
   con RLS. Detalle en `CLAUDE.md` y
-  `docs/producto.md`.
+  `docs/product.md`.
 - Marca, rutas, navegación y textos de marca viven en `src/config/site.ts`
   (`SITE`). No se duplican en componentes.
 - Montos en COP por defecto y fechas en `es-CO`. Zona horaria
   `America/Bogota`.
-- Score de 0 a 100 con factores y pesos definidos en `docs/producto.md`
+- Score de 0 a 100 con factores y pesos definidos en `docs/product.md`
   ("Factores y pesos").
 
 ## Brand Commitments
@@ -95,7 +95,7 @@ vistazo y sabe qué hacer después, sin aprender contabilidad.
 
 ## Evidence on Hand
 
-- Especificación de producto: `docs/producto.md`. Specs por módulo en
+- Especificación de producto: `docs/product.md`. Specs por módulo en
   `specs/`.
 - Videos de la landing (SPEC 24) en `public/videos/`: la app real grabada
   con un usuario demo y datos de ejemplo, en un escritorio estilo macOS propio
@@ -104,7 +104,7 @@ vistazo y sabe qué hacer después, sin aprender contabilidad.
 - Ejemplo del score con datos ficticios que lo dicen (`score-visual.tsx`).
 - Video de ambiente del hero (SPEC 40): tomas de stock con licencia libre
   (Pexels), sin caras ni marcas, en color natural. No muestra la app; sus
-  créditos están en `docs/creditos-media.md`.
+  créditos están en `docs/media-credits.md`.
 - No hay testimonios, clientes, métricas de uso ni prensa. No se inventan.
 
 ## Product Principles

@@ -4,7 +4,7 @@ import prettier from "eslint-config-prettier/flat"
 import unicorn from "eslint-plugin-unicorn"
 import { defineConfig, globalIgnores } from "eslint/config"
 
-// Fronteras de capas y de paquetes (SPEC 54, docs/arquitectura.md). En la
+// Fronteras de capas y de paquetes (SPEC 54, docs/architecture.md). En la
 // config plana, un bloque posterior de `no-restricted-imports` reemplaza al
 // anterior para los archivos que coinciden: por eso cada zona se arma con
 // `restrictImports`, que repite siempre las restricciones globales.

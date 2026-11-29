@@ -1,7 +1,7 @@
 import type { Tone } from "@/components/dashboard/feedback/tone"
 
 /**
- * Bandas del score (docs/producto.md, "Bandas") para la landing: el medidor de
+ * Bandas del score (docs/product.md, "Bandas") para la landing: el medidor de
  * score-visual.tsx y la leyenda de score-section.tsx. Módulo sin "use client"
  * para que lo lean tanto el servidor como el cliente.
  */

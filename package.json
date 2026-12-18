@@ -60,7 +60,7 @@
     "@base-ui/react": "1.9.0",
     "@dnd-kit/react": "0.5.3",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@sentry/nextjs": "11.23.0",
+    "@sentry/nextjs": "11.27.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
     "@vercel/analytics": "2.0.1",

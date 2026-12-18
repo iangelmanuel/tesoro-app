@@ -71,7 +71,7 @@
     "date-fns": "4.4.0",
     "driver.js": "1.14.0",
     "exceljs": "4.4.0",
-    "html-to-pdfmake": "2.6.0",
+    "html-to-pdfmake": "2.6.2",
     "jsdom": "31.0.1",
     "lucide-react": "1.88.0",
     "motion": "15.0.1",
